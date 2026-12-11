@@ -101,7 +101,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
 .warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
 .chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
-.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.aisel{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}.aisel select{font:inherit;font-size:.8rem;padding:4px;max-width:12em}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.aisel{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}.aisel select{font:inherit;font-size:.8rem;padding:4px;max-width:12em}.tagb{font-size:.75rem;padding:3px 8px;border-radius:12px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
 .obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
@@ -229,7 +229,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup","ko"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko","jsent"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -421,6 +421,15 @@ async function runCheck(i,key){
   if(n<2){chkAuto[i]=n+1;const sec=n?90:30;chkNote[i]="Google 서버가 붐벼요. "+sec+"초 뒤 자동으로 다시 검사해요";renderChk(i);setTimeout(()=>checkCard(i),sec*1000);return}
   chkAuto[i]=0;chkNote[i]="";chkErr[i]=last===429?"오늘 무료 사용량을 다 썼어요. 내일 다시 검사돼요":"지금은 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";renderChk(i);
 }
+// Journal: memo lines are appended (never overwritten) to today's note 04 일지/YYYY-MM-DD; sent lines are remembered
+const lastSel={};document.addEventListener("focusout",e=>{const t=e.target;if(t.dataset&&t.dataset.memo!==undefined)lastSel[t.dataset.memo]=t.selectionEnd},true);
+const JTAGS=["뉘앙스","문법","발음","자주틀림","습관","막힌문장"];
+function jLines(i){return String(S.memo[i]||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean)}
+function jKey(i,l){return i+"|"+l}
+function jStatus(i){const L=jLines(i);if(!L.length)return "";const n=L.filter(l=>S.jsent[jKey(i,l)]).length;return n?"✓ 일지에 "+n+"줄 보냄"+(n<L.length?" · 새 줄 "+(L.length-n)+"개":""):""}
+function jMd(i,lines){const s=slots[i],t=new Date(),hm=String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0");
+  return lines.map(l=>"- "+hm+" · "+l+" · [["+BOOK+"]] Day "+s.day).join("\n")+"\n"}
+function jUri(i,lines){const o=S.obs||{};return "obsidian://new?"+(o.vault?"vault="+encodeURIComponent(o.vault.trim())+"&":"")+"file="+encodeURIComponent("04 일지/"+ymd(new Date()))+"&content="+encodeURIComponent(jMd(i,lines))+"&append=true"}
 // Vault setup: one obsidian://new per note (a link cannot create several files or .base files, so views are ```base blocks inside notes)
 function baseBlock(filters,view){return "```base\nfilters:\n  and:\n"+filters.map(f=>"    - "+f+"\n").join("")+"views:\n"+view+"```\n"}
 const SENT_F='file.inFolder("02 문장")';
@@ -431,6 +440,8 @@ const SETUP=[
    baseBlock([SENT_F,NOT_DONE],TABLE("뜻만 보기","",["note.뜻","note.입에 붙음"])+TABLE("정답 보기","",["note.뜻","file.name","note.입에 붙음"]))+
    "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n",["note.뜻","file.name","note.입에 붙음","note.출처","note.위치"]))+
    "\n## 입에 붙은 문장\n"+baseBlock([SENT_F,"'note[\"입에 붙음\"] == true'"],TABLE("입에 붙음","",["note.뜻","file.name"]))+
+   "\n## 깨달음 모아보기\n"+JTAGS.map(t=>"### #"+t+"\n```query\npath:\"04 일지\" tag:#"+t+"\n```\n").join("")+
+   "\n## 일지 (최근 순)\n"+baseBlock(['file.inFolder("04 일지")'],"  - type: table\n    name: 일지\n    order:\n      - file.name\n      - file.mtime\n    sort:\n      - property: file.name\n        direction: DESC\n")+
    "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n"],
  [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
  ["유튜브","01 출처/유튜브",()=>sourceMd("영상")],
@@ -650,7 +661,10 @@ function card(s){
       '</div>';
   }
   const m=S.memo[i]||"";
-  html+='<details class="memo"'+(m?" open":"")+'><summary>막힌 문장 메모'+(m?" ✎":"")+'</summary><textarea id="memo-'+i+'" data-memo="'+i+'" rows="2" placeholder="자기 전 떠올리기에서 막힌 문장을 적어 두세요">'+esc(m)+'</textarea></details>';
+  if(s.type==="lesson")html+='<details class="memo"'+(m?" open":"")+'><summary>깨달음 · 막힌 문장 메모'+(m?" ✎":"")+'</summary><textarea id="memo-'+i+'" data-memo="'+i+'" rows="3" placeholder="깨달은 것, 막힌 문장을 한 줄에 하나씩&#10;예: at home은 the 없이 써요 #문법">'+esc(m)+'</textarea>'+
+    '<div class="crow">'+JTAGS.map(t=>'<button type="button" class="tagb" data-tag="'+t+'" data-i="'+i+'">#'+t+'</button>').join("")+'</div>'+
+    '<div class="crow"><a class="obs-link" data-jsend="'+i+'" href="#">오늘 일지로 보내기</a><span class="msg" id="jmsg-'+i+'" aria-live="polite">'+jStatus(i)+'</span></div></details>';
+  else html+='<details class="memo"'+(m?" open":"")+'><summary>막힌 문장 메모'+(m?" ✎":"")+'</summary><textarea id="memo-'+i+'" data-memo="'+i+'" rows="2" placeholder="자기 전 떠올리기에서 막힌 문장을 적어 두세요">'+esc(m)+'</textarea></details>';
   if(s.type==="lesson"){
     html+='<span class="msg" id="cmsg-'+i+'" aria-live="polite"></span>';
   }
@@ -740,6 +754,14 @@ list.addEventListener("click",e=>{
   if(sd){markSent(sd);return}
   const us=e.target.closest("[data-unsend]");
   if(us){unSend(us);return}
+  const tg=e.target.closest("[data-tag]");
+  if(tg){const ta=document.getElementById("memo-"+tg.dataset.i);const v=ta.value,pos=lastSel[tg.dataset.i]!=null?Math.min(lastSel[tg.dataset.i],v.length):v.length;
+    const end=v.indexOf("\n",pos);const at=end<0?v.length:end;const ins=(v.slice(0,at).endsWith(" ")||at===0?"":" ")+"#"+tg.dataset.tag;
+    ta.value=v.slice(0,at)+ins+v.slice(at);S.memo[tg.dataset.i]=ta.value;save();return}
+  const js=e.target.closest("[data-jsend]");
+  if(js){const i=+js.dataset.jsend,m=document.getElementById("jmsg-"+i),fresh=jLines(i).filter(l=>!S.jsent[jKey(i,l)]);
+    if(!fresh.length){e.preventDefault();m.textContent=jLines(i).length?"새로 쓴 줄이 없어요 (이미 보냄)":"먼저 메모를 적어 주세요";return}
+    js.href=jUri(i,fresh);const d=ymd(new Date());fresh.forEach(l=>S.jsent[jKey(i,l)]=d);save();setTimeout(()=>{m.textContent=jStatus(i)},300);return}
   const rc=e.target.closest("[data-recheck]");
   if(rc){const g=rc.dataset.recheck;checkCard(g==="spot"?g:+g);return}
   const nb=e.target.closest(".nb-link");
