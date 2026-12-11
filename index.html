@@ -125,7 +125,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
     <div class="controls">
       <label for="startDate">시작일 <input type="date" id="startDate"></label>
       <button class="primary" id="goToday" type="button">오늘로 이동</button>
-      <label class="aisel" for="aiMode">검사 AI <select id="aiMode"><option value="auto">Gemini → 안 되면 Claude</option><option value="gemini">Gemini만</option><option value="claude">Claude만</option></select></label>
+      <label class="aisel" for="aiMode">검사 AI <select id="aiMode"><option value="claude">Claude만 (추천)</option><option value="auto">Gemini → 안 되면 Claude</option><option value="gemini">Gemini만</option></select></label>
       <button type="button" id="aiKeys">키 설정</button>
       <span class="sync" id="sync">저장 확인 중…</span>
     </div>
@@ -162,8 +162,9 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <label class="fld" for="obsFolder">문장 폴더 <input id="obsFolder" placeholder="02 문장"></label>
       </div>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
-      <label class="fld" for="claudeKey">Claude API 키 (선택, 유료) <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
-      <p class="note">Claude 키 받는 곳: console.anthropic.com → 로그인 → 결제 수단·크레딧 충전 → <b>API Keys → Create Key</b>. 가벼운 모델(Haiku)을 써서 문장 하나에 1원도 안 돼요. Gemini가 붐비거나 하루 사용량이 다 찼을 때만 쓰게 하려면 위 "검사 AI"를 "Gemini → 안 되면 Claude"로 두세요.</p>
+      <label class="fld" for="claudeKey">Claude API 키 (유료) <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <div class="row"><button type="button" id="claudeTest">Claude 연결 확인</button><span class="msg" id="claudeMsg" aria-live="polite"></span></div>
+      <p class="note">Claude 키 받는 곳: console.anthropic.com → 로그인 → 결제 수단·크레딧 충전 → <b>API Keys → Create Key</b>. 가벼운 모델(Haiku)을 써서 문장 하나에 1원도 안 돼요. 키를 넣으면 검사 AI가 자동으로 "Claude만"으로 바뀌어요.</p>
       <p class="note">키가 없으면 시험 모드예요. 표현과 의도는 간단한 규칙으로 추측하고, 뜻은 비워요. 키는 이 휴대폰에만 저장돼요.</p>
       <p class="note"><b>볼트 초기 설정</b>: ○ 표시된 노트를 한 번씩 누르세요. 📁는 옵시디언 폴더예요. 누를 때마다 옵시디언이 열리고 노트가 하나 생겨요. 뒤로 가기로 돌아와 다음 버튼을 누르면 돼요.</p>
       <div class="setup" id="setupList"></div>
@@ -290,7 +291,29 @@ function sentLinks(l){
 const GK="gemini_key_v1";
 const CK="claude_key_v1",AM="ai_mode_v1",CLAUDE_MODEL="claude-haiku-5-5";
 function ckey(){try{return localStorage.getItem(CK)||""}catch(e){return ""}}
-function aiMode(){try{return localStorage.getItem(AM)||"auto"}catch(e){return "auto"}}
+function aiMode(){try{return localStorage.getItem(AM)||(localStorage.getItem(CK)?"claude":"auto")}catch(e){return "auto"}}
+const CLAUDE_MODELS=[CLAUDE_MODEL,"claude-haiku-4-5","claude-sonnet-5-5"];
+async function claudeAsk(text,maxTok){
+  let lastErr="";
+  for(const model of CLAUDE_MODELS){
+    for(let t=0;t<3;t++){
+      let r;try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),40000);
+        r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:ac.signal,headers:{"content-type":"application/json","x-api-key":ckey(),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+          body:JSON.stringify({model,max_tokens:maxTok,messages:[{role:"user",content:text}]})}).finally(()=>clearTimeout(tm));
+      }catch(e){lastErr=navigator.onLine===false?"인터넷 연결이 없어요":"Claude에 연결하지 못했어요";await new Promise(z=>setTimeout(z,1500*(t+1)));continue}
+      let d={};try{d=await r.json()}catch(e){}
+      const msg=(d.error&&d.error.message)||"";
+      if(r.ok)return {text:(d.content||[]).map(x=>x.text||"").join(""),model};
+      if(r.status===401)return {err:"Claude 키가 맞지 않아요 (sk-ant-로 시작하는 키 전체를 넣어 주세요)"};
+      if(r.status===403)return {err:"이 Claude 키는 사용 권한이 없어요"};
+      if(r.status===400&&/credit|billing|balance/i.test(msg))return {err:"Claude 크레딧이 없어요. console.anthropic.com → Billing에서 충전해 주세요"};
+      if(r.status===404||(r.status===400&&/model/i.test(msg))){lastErr="모델을 찾지 못했어요";break}   // try next model
+      if(r.status===429||r.status===529||r.status>=500){lastErr=r.status===429?"Claude 사용량 한도예요. 잠시 후 다시 해 주세요":"Claude 서버가 붐벼요";await new Promise(z=>setTimeout(z,2000*(t+1)+Math.random()*800));continue}
+      return {err:"Claude 오류 "+r.status+(msg?": "+msg.slice(0,100):"")};
+    }
+  }
+  return {err:lastErr||"Claude 검사가 안 돼요"};
+}
 function useGemini(){return aiMode()!=="claude"&&!!gkey()}
 function useClaude(){return aiMode()!=="gemini"&&!!ckey()}
 function anyAI(){return useGemini()||useClaude()}
@@ -378,19 +401,12 @@ async function runCheck(i,key){
     todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
     save();chkBusy[i]=false;chkAuto[i]=0;chkNote[i]="";chkErr[i]="";renderChk(i)}
   async function viaClaude(){
-    for(let t=0;t<2;t++){
-      try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),30000);
-        const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:ac.signal,headers:{"content-type":"application/json","x-api-key":ckey(),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-          body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:2000,messages:[{role:"user",content:prompt+"\nReply with the JSON array only."}]})}).finally(()=>clearTimeout(tm));
-        if(r.status===401||r.status===403)return "Claude 키가 맞지 않아요";
-        if(r.status===400){let d="";try{d=(await r.json()).error.message}catch(e){}if(/credit|billing/i.test(d))return "Claude 크레딧이 없어요 (console.anthropic.com에서 충전)";}
-        if(r.ok){const d=await r.json();apply(d.content.map(x=>x.text||"").join(""));return true}
-      }catch(e){}
-      await new Promise(z=>setTimeout(z,2000*(t+1)));
-    }
-    return false;
+    const r=await claudeAsk(prompt+"\nReply with the JSON array only, no other text.",3000);
+    if(r.text!=null){try{apply(r.text);return true}catch(e){return "Claude 답을 읽지 못했어요. 검사하기를 다시 눌러 주세요"}}
+    return r.err||false;
   }
-  if(!useGemini()){const ok=await viaClaude();if(ok===true)return;chkBusy[i]=false;
+
+  if(!useGemini()){chkNote[i]="Claude로 검사 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;chkBusy[i]=false;chkNote[i]="";
     if(typeof ok==="string"){chkErr[i]=ok;chkNote[i]="";renderChk(i);return}
     chkErr[i]="Claude 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";chkNote[i]="";renderChk(i);return}
   try{
@@ -442,7 +458,7 @@ const SETUP=[
    "\n## 입에 붙은 문장\n"+baseBlock([SENT_F,"'note[\"입에 붙음\"] == true'"],TABLE("입에 붙음","",["note.뜻","file.name"]))+
    "\n## 깨달음 목록\n"+baseBlock(['file.inFolder("04 일지")','file.hasTag("깨달음")'],"  - type: table\n    name: 깨달음\n    order:\n      - file.name\n      - note.분류\n      - note.날짜\n      - note.위치\n    sort:\n      - property: note.날짜\n        direction: DESC\n")+
    "\n## 출처별 문장\n"+baseBlock([SENT_F],TABLE("출처별","    groupBy:\n      property: note.출처\n      direction: ASC\n",["note.뜻","file.name","note.위치","note.입에 붙음"]))+
-   "\n## 출처\n- [["+BOOK+"]]\n- [[일상]]\n- [[전공]]\n"],
+   "\n## 출처\n"+baseBlock(['file.inFolder("01 출처")'],"  - type: table\n    name: 출처\n    order:\n      - file.name\n      - note.종류\n      - note.시작일\n")],
  [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
  ["일상","01 출처/일상",()=>sourceMd("일상")],
  ["전공","01 출처/전공",()=>sourceMd("전공")],
@@ -783,7 +799,10 @@ const gemIn=document.getElementById("gemKey");gemIn.value=gkey();
 const claudeIn=document.getElementById("claudeKey");claudeIn.value=ckey();
 const aiSel=document.getElementById("aiMode");aiSel.value=aiMode();
 function recheckAll(){renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})}
-claudeIn.addEventListener("change",()=>{try{localStorage.setItem(CK,claudeIn.value.trim())}catch(e){}recheckAll()});
+claudeIn.addEventListener("change",()=>{const v=claudeIn.value.trim();try{localStorage.setItem(CK,v);if(v){localStorage.setItem(AM,"claude");aiSel.value="claude"}}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
+document.getElementById("claudeTest").addEventListener("click",async()=>{const m=document.getElementById("claudeMsg");
+  if(!ckey()){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";
+  const r=await claudeAsk("Reply with just: OK",10);m.textContent=r.text!=null?"✓ 연결됐어요 ("+r.model+")":"✗ "+r.err});
 aiSel.addEventListener("change",()=>{try{localStorage.setItem(AM,aiSel.value)}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
 document.getElementById("aiKeys").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;b.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>(aiSel.value==="claude"?claudeIn:gemIn).focus(),400)});
 gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})});
