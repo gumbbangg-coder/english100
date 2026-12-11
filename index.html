@@ -101,7 +101,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
 .warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
 .chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
-.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:4px;margin:6px 0}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
 .obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
@@ -161,7 +161,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
       </div>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
       <p class="note">키가 없으면 시험 모드예요. 표현과 의도는 간단한 규칙으로 추측하고, 뜻은 비워요. 키는 이 휴대폰에만 저장돼요.</p>
-      <p class="note"><b>볼트 초기 설정</b>: 위에서부터 한 번씩 누르세요. 누를 때마다 옵시디언이 열리고 노트가 하나 생겨요. 뒤로 가기로 돌아와 다음 버튼을 누르면 돼요.</p>
+      <p class="note"><b>볼트 초기 설정</b>: ○ 표시된 노트를 한 번씩 누르세요. 📁는 옵시디언 폴더예요. 누를 때마다 옵시디언이 열리고 노트가 하나 생겨요. 뒤로 가기로 돌아와 다음 버튼을 누르면 돼요.</p>
       <div class="setup" id="setupList"></div>
       <p class="note">보낸 문장 노트는 다시 덮어쓰지 않아요. 보낸 뒤 고칠 것은 옵시디언에서 고치세요. (복습 기록이 노트 안에 저장돼서예요)</p>
     </div>
@@ -387,8 +387,10 @@ const SETUP=[
  ["일지 안내","04 일지/일지 사용법",()=>"# 일지\n\n하루 한 줄: 오늘 입에 붙은 문장, 막힌 문장을 적어요. (선택)\n"]
 ];
 function renderSetup(){const el=document.getElementById("setupList");if(!el)return;
-  el.innerHTML=SETUP.map(([label,file,md],k)=>'<div class="crow">'+(S.setup[file]?'<span class="sent">✓</span>':'<span class="sent off">'+(k+1)+'</span>')+
-    '<a class="obs-link'+(S.setup[file]?' sub':'')+'" data-setup="'+k+'" href="'+escH(newUri(file,md(),true))+'">'+escH(file)+'</a></div>').join("")}
+  // group buttons under their folder so folder numbers and button order don't mix
+  const groups={};SETUP.forEach(([label,file,md],k)=>{const f=file.split("/")[0];(groups[f]=groups[f]||[]).push([file,md,k])});
+  el.innerHTML=Object.keys(groups).sort().map(f=>'<div class="sgrp"><div class="sfold">📁 '+escH(f)+'</div>'+groups[f].map(([file,md,k])=>{const done=S.setup[file];
+    return '<div class="crow">'+(done?'<span class="sent">✓</span>':'<span class="sent off">○</span>')+'<a class="obs-link'+(done?' sub':'')+'" data-setup="'+k+'" href="'+escH(newUri(file,md(),true))+'">'+escH(file.split("/").slice(1).join("/"))+'</a></div>'}).join("")+'</div>').join("")}
 // "영어 문장장": every sentence in one note, grouped by situation, Korean cue first (retrieval practice)
 const SITU=[
  ["💬 기분·상태",/\b(happy|sad|tired|busy|worried|excited|afraid|scared|sorry|angry|upset|bored|nervous|sick|hungry|full|ready|interested|okay|fine|good at|love|stressed|sleepy)\b/],
