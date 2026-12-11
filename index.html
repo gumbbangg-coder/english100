@@ -172,10 +172,10 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
   </details>
 
   <details class="box" id="spotBox">
-    <summary>스팟 문장 (유튜브 · 업무)</summary>
+    <summary>스팟 문장 (일상 · 전공)</summary>
     <div class="backup">
-      <div class="row" role="radiogroup" aria-label="출처"><button type="button" class="srcb" data-src="유튜브">유튜브</button><button type="button" class="srcb" data-src="업무">업무</button></div>
-      <label class="fld" for="spotLoc">위치 <input id="spotLoc" placeholder="영상 링크·시간, 또는 업무 상황"></label>
+      <div class="row" role="radiogroup" aria-label="출처"><button type="button" class="srcb" data-src="일상">일상</button><button type="button" class="srcb" data-src="전공">전공</button></div>
+      <label class="fld" for="spotLoc">위치 (선택) <input id="spotLoc" placeholder="자유 메모: 채널명, 영상 링크, 상황 등"></label>
       <textarea id="spotText" rows="3" aria-label="스팟 문장" placeholder="들은 영어 문장, 한 줄에 하나씩"></textarea>
       <div class="chk" id="chk-spot" aria-live="polite"></div>
       <div class="row"><button type="button" id="spotClear">보낸 문장 지우기</button></div>
@@ -229,7 +229,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -319,7 +319,7 @@ function resOf(en){const k=skey(en),c=S.chk[k];
   if(!base.intent||INTENTS.indexOf(base.intent)<0)base.intent=guessIntent(en);
   if(S.intent[k])base.intent=S.intent[k];
   return base}
-function ctxOf(i){return i==="spot"?{src:S.spotSrc||"유튜브",loc:S.spotLoc||""}:{src:BOOK,loc:"Day "+slots[i].day}}
+function ctxOf(i){return i==="spot"?{src:S.spotSrc||"일상",loc:S.spotLoc||""}:{src:BOOK,loc:"Day "+slots[i].day}}
 function noteFile(en){return en.replace(/[*"\\/<>:|?#^\[\]]/g,"").replace(/[.!\s]+$/,"").replace(/\s+/g," ").trim().slice(0,120)}
 function sentenceMd(en,r,ctx){
   const q=x=>JSON.stringify(String(x||""));const ko=r.ko||"";
@@ -441,10 +441,11 @@ const SETUP=[
    "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n",["note.뜻","file.name","note.입에 붙음","note.출처","note.위치"]))+
    "\n## 입에 붙은 문장\n"+baseBlock([SENT_F,"'note[\"입에 붙음\"] == true'"],TABLE("입에 붙음","",["note.뜻","file.name"]))+
    "\n## 깨달음 목록\n"+baseBlock(['file.inFolder("04 일지")','file.hasTag("깨달음")'],"  - type: table\n    name: 깨달음\n    order:\n      - file.name\n      - note.분류\n      - note.날짜\n      - note.위치\n    sort:\n      - property: note.날짜\n        direction: DESC\n")+
-   "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n"],
+   "\n## 출처별 문장\n"+baseBlock([SENT_F],TABLE("출처별","    groupBy:\n      property: note.출처\n      direction: ASC\n",["note.뜻","file.name","note.위치","note.입에 붙음"]))+
+   "\n## 출처\n- [["+BOOK+"]]\n- [[일상]]\n- [[전공]]\n"],
  [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
- ["유튜브","01 출처/유튜브",()=>sourceMd("영상")],
- ["업무","01 출처/업무",()=>sourceMd("업무")],
+ ["일상","01 출처/일상",()=>sourceMd("일상")],
+ ["전공","01 출처/전공",()=>sourceMd("전공")],
  ["표현 템플릿","99 템플릿/표현",()=>"---\n종류: 표현\n---\n\n뜻: \n\n## 비슷한 표현\n- \n\n## 이 표현이 나온 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("문장"))],
  ["문장 템플릿","99 템플릿/문장",()=>"---\n뜻: \n입에 붙음: false\n출처: \n위치: \n의도: \n이어짐: \ntags:\n  - 문장\n---\n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
  ["일지 안내","04 일지/일지 사용법",()=>"깨달음 하나 = 노트 하나. 제목은 핵심 단어예요. HTML의 깨달음 기록에서 보내면 이 폴더에 생겨요.\n"]
