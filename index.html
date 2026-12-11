@@ -101,7 +101,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
 .warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
 .chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
-.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.aisel{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}.aisel select{font:inherit;font-size:.8rem;padding:4px;max-width:12em}.tagb{font-size:.75rem;padding:3px 8px;border-radius:12px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.aisel{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}.aisel select{font:inherit;font-size:.8rem;padding:4px;max-width:12em}.tagb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}.jkey{margin:0 0 6px}.tagb{font-size:.75rem;padding:3px 8px;border-radius:12px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
 .obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
@@ -229,7 +229,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup","ko","jsent"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -423,13 +423,13 @@ async function runCheck(i,key){
 }
 // Journal: memo lines are appended (never overwritten) to today's note 04 일지/YYYY-MM-DD; sent lines are remembered
 const lastSel={};document.addEventListener("focusout",e=>{const t=e.target;if(t.dataset&&t.dataset.memo!==undefined)lastSel[t.dataset.memo]=t.selectionEnd},true);
-const JTAGS=["뉘앙스","문법","발음","자주틀림","습관","막힌문장"];
-function jLines(i){return String(S.memo[i]||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean)}
-function jKey(i,l){return i+"|"+l}
-function jStatus(i){const L=jLines(i);if(!L.length)return "";const n=L.filter(l=>S.jsent[jKey(i,l)]).length;return n?"✓ 일지에 "+n+"줄 보냄"+(n<L.length?" · 새 줄 "+(L.length-n)+"개":""):""}
-function jMd(i,lines){const s=slots[i],t=new Date(),hm=String(t.getHours()).padStart(2,"0")+":"+String(t.getMinutes()).padStart(2,"0");
-  return lines.map(l=>"- "+hm+" · "+l+" · [["+BOOK+"]] Day "+s.day).join("\n")+"\n"}
-function jUri(i,lines){const o=S.obs||{};return "obsidian://new?"+(o.vault?"vault="+encodeURIComponent(o.vault.trim())+"&":"")+"file="+encodeURIComponent("04 일지/"+ymd(new Date()))+"&content="+encodeURIComponent(jMd(i,lines))+"&append=true"}
+const JTAGS=["뉘앙스","문법","발음","자주틀림","습관","막힌 문장"];
+// One insight = one note "04 일지/<핵심 단어>". First send creates it with properties; the same title later is appended, never overwritten.
+function jStatus(i){const l=S.jlog[i]||[];return l.length?"✓ 보냄: "+l.join(", "):""}
+function jEntry(i){const s=slots[i];return "\n### "+ymd(new Date())+" · Day "+s.day+"\n"+String(S.memo[i]||"").trim()+"\n"}
+function jUri(i){const o=S.obs||{},key=noteFile(String(S.jkey[i]||"").trim()),first=!S.jnotes[key],s=slots[i];
+  const md=first?"---\n날짜: "+ymd(new Date())+"\n분류: "+JSON.stringify(S.jtag[i]||"")+"\n출처: \"[["+BOOK+"]]\"\n위치: \"Day "+s.day+"\"\ntags:\n  - 깨달음\n---\n"+jEntry(i):jEntry(i);
+  return "obsidian://new?"+(o.vault?"vault="+encodeURIComponent(o.vault.trim())+"&":"")+"file="+encodeURIComponent("04 일지/"+key)+"&content="+encodeURIComponent(md)+(first?"":"&append=true")}
 // Vault setup: one obsidian://new per note (a link cannot create several files or .base files, so views are ```base blocks inside notes)
 function baseBlock(filters,view){return "```base\nfilters:\n  and:\n"+filters.map(f=>"    - "+f+"\n").join("")+"views:\n"+view+"```\n"}
 const SENT_F='file.inFolder("02 문장")';
@@ -440,15 +440,14 @@ const SETUP=[
    baseBlock([SENT_F,NOT_DONE],TABLE("뜻만 보기","",["note.뜻","note.입에 붙음"])+TABLE("정답 보기","",["note.뜻","file.name","note.입에 붙음"]))+
    "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n",["note.뜻","file.name","note.입에 붙음","note.출처","note.위치"]))+
    "\n## 입에 붙은 문장\n"+baseBlock([SENT_F,"'note[\"입에 붙음\"] == true'"],TABLE("입에 붙음","",["note.뜻","file.name"]))+
-   "\n## 깨달음 모아보기\n"+JTAGS.map(t=>"### #"+t+"\n```query\npath:\"04 일지\" tag:#"+t+"\n```\n").join("")+
-   "\n## 일지 (최근 순)\n"+baseBlock(['file.inFolder("04 일지")'],"  - type: table\n    name: 일지\n    order:\n      - file.name\n      - file.mtime\n    sort:\n      - property: file.name\n        direction: DESC\n")+
+   "\n## 깨달음 목록\n"+baseBlock(['file.inFolder("04 일지")','file.hasTag("깨달음")'],"  - type: table\n    name: 깨달음\n    order:\n      - file.name\n      - note.분류\n      - note.날짜\n      - note.위치\n    sort:\n      - property: note.날짜\n        direction: DESC\n")+
    "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n"],
  [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
  ["유튜브","01 출처/유튜브",()=>sourceMd("영상")],
  ["업무","01 출처/업무",()=>sourceMd("업무")],
  ["표현 템플릿","99 템플릿/표현",()=>"---\n종류: 표현\n---\n\n뜻: \n\n## 비슷한 표현\n- \n\n## 이 표현이 나온 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("문장"))],
  ["문장 템플릿","99 템플릿/문장",()=>"---\n뜻: \n입에 붙음: false\n출처: \n위치: \n의도: \n이어짐: \ntags:\n  - 문장\n---\n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
- ["일지 안내","04 일지/일지 사용법",()=>"하루 한 줄: 오늘 입에 붙은 문장, 막힌 문장을 적어요. (선택)\n"]
+ ["일지 안내","04 일지/일지 사용법",()=>"깨달음 하나 = 노트 하나. 제목은 핵심 단어예요. HTML의 깨달음 기록에서 보내면 이 폴더에 생겨요.\n"]
 ];
 function renderSetup(){const el=document.getElementById("setupList");if(!el)return;
   // group buttons under their folder so folder numbers and button order don't mix
@@ -661,9 +660,11 @@ function card(s){
       '</div>';
   }
   const m=S.memo[i]||"";
-  if(s.type==="lesson")html+='<details class="memo"'+(m?" open":"")+'><summary>깨달음 · 막힌 문장 메모'+(m?" ✎":"")+'</summary><textarea id="memo-'+i+'" data-memo="'+i+'" rows="3" placeholder="깨달은 것, 막힌 문장을 한 줄에 하나씩&#10;예: at home은 the 없이 써요 #문법">'+esc(m)+'</textarea>'+
-    '<div class="crow">'+JTAGS.map(t=>'<button type="button" class="tagb" data-tag="'+t+'" data-i="'+i+'">#'+t+'</button>').join("")+'</div>'+
-    '<div class="crow"><a class="obs-link" data-jsend="'+i+'" href="#">오늘 일지로 보내기</a><span class="msg" id="jmsg-'+i+'" aria-live="polite">'+jStatus(i)+'</span></div></details>';
+  if(s.type==="lesson")html+='<details class="memo"'+(m||S.jkey[i]?" open":"")+'><summary>깨달음 기록'+(m||S.jkey[i]?" ✎":"")+'</summary>'+
+    '<input class="koin jkey" id="jkey-'+i+'" data-jkey="'+i+'" value="'+esc(S.jkey[i]||"")+'" placeholder="핵심 단어·청크 (노트 제목) 예: at home에는 the 없음" aria-label="핵심 단어">'+
+    '<textarea id="memo-'+i+'" data-memo="'+i+'" rows="3" placeholder="세부 내용 (깨달은 점, 막혔던 문장, 예문)">'+esc(m)+'</textarea>'+
+    '<div class="crow"><small>분류(선택)</small>'+JTAGS.map(t=>'<button type="button" class="tagb" data-tag="'+t+'" data-i="'+i+'" aria-pressed="'+(S.jtag[i]===t)+'">'+t+'</button>').join("")+'</div>'+
+    '<div class="crow"><a class="obs-link" data-jsend="'+i+'" href="#">일지로 보내기</a><span class="msg" id="jmsg-'+i+'" aria-live="polite">'+jStatus(i)+'</span></div></details>';
   else html+='<details class="memo"'+(m?" open":"")+'><summary>막힌 문장 메모'+(m?" ✎":"")+'</summary><textarea id="memo-'+i+'" data-memo="'+i+'" rows="2" placeholder="자기 전 떠올리기에서 막힌 문장을 적어 두세요">'+esc(m)+'</textarea></details>';
   if(s.type==="lesson"){
     html+='<span class="msg" id="cmsg-'+i+'" aria-live="polite"></span>';
@@ -723,6 +724,7 @@ list.addEventListener("change",e=>{
 });
 list.addEventListener("input",e=>{
   const t=e.target;
+  if(t.dataset.jkey!==undefined){S.jkey[t.dataset.jkey]=t.value;save()}
   if(t.dataset.memo!==undefined){S.memo[t.dataset.memo]=t.value;save();updObs(t.dataset.memo)}
   if(t.dataset.ex!==undefined){S.ex[t.dataset.ex]=t.value;save();updObs(t.dataset.ex)}
   if(t.dataset.ai!==undefined){S.ai[t.dataset.ai]=t.value;save();updObs(t.dataset.ai)}
@@ -755,13 +757,13 @@ list.addEventListener("click",e=>{
   const us=e.target.closest("[data-unsend]");
   if(us){unSend(us);return}
   const tg=e.target.closest("[data-tag]");
-  if(tg){const ta=document.getElementById("memo-"+tg.dataset.i);const v=ta.value,pos=lastSel[tg.dataset.i]!=null?Math.min(lastSel[tg.dataset.i],v.length):v.length;
-    const end=v.indexOf("\n",pos);const at=end<0?v.length:end;const ins=(v.slice(0,at).endsWith(" ")||at===0?"":" ")+"#"+tg.dataset.tag;
-    ta.value=v.slice(0,at)+ins+v.slice(at);S.memo[tg.dataset.i]=ta.value;save();return}
+  if(tg){const i=tg.dataset.i;S.jtag[i]=S.jtag[i]===tg.dataset.tag?"":tg.dataset.tag;save();tg.parentNode.querySelectorAll("[data-tag]").forEach(b=>b.setAttribute("aria-pressed",String(S.jtag[i]===b.dataset.tag)));return}
   const js=e.target.closest("[data-jsend]");
-  if(js){const i=+js.dataset.jsend,m=document.getElementById("jmsg-"+i),fresh=jLines(i).filter(l=>!S.jsent[jKey(i,l)]);
-    if(!fresh.length){e.preventDefault();m.textContent=jLines(i).length?"새로 쓴 줄이 없어요 (이미 보냄)":"먼저 메모를 적어 주세요";return}
-    js.href=jUri(i,fresh);const d=ymd(new Date());fresh.forEach(l=>S.jsent[jKey(i,l)]=d);save();setTimeout(()=>{m.textContent=jStatus(i)},300);return}
+  if(js){const i=+js.dataset.jsend,m=document.getElementById("jmsg-"+i),key=noteFile(String(S.jkey[i]||"").trim());
+    if(!key){e.preventDefault();m.textContent="핵심 단어(제목)를 먼저 적어 주세요";return}
+    if(!String(S.memo[i]||"").trim()){e.preventDefault();m.textContent="세부 내용을 적어 주세요";return}
+    js.href=jUri(i);S.jnotes[key]=ymd(new Date());(S.jlog[i]=S.jlog[i]||[]).push(key);S.jkey[i]="";S.jtag[i]="";S.memo[i]="";save();
+    setTimeout(()=>refreshCard(i),400);return}
   const rc=e.target.closest("[data-recheck]");
   if(rc){const g=rc.dataset.recheck;checkCard(g==="spot"?g:+g);return}
   const nb=e.target.closest(".nb-link");
