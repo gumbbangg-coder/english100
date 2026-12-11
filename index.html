@@ -314,7 +314,7 @@ function noteFile(en){return en.replace(/[*"\\/<>:|?#^\[\]]/g,"").replace(/[.!\s
 function sentenceMd(en,r,ctx){
   const q=x=>JSON.stringify(String(x||""));const ko=r.ko||"";
   return "---\n출처: "+q("[["+ctx.src+"]]")+"\n위치: "+q(ctx.loc)+"\n의도: "+q(r.intent)+"\n숙련: 새 문장\n이어짐: \"\"\ntags:\n  - 문장\n---\n\n"+
-    "# "+en+"\n\n뜻: "+(ko||"(뜻을 적어 주세요)")+"\n\n표현: "+(r.chunks.length?r.chunks.map(c=>"[["+noteFile(c)+"]]").join(" "):"")+
+    "뜻: "+(ko||"(뜻을 적어 주세요)")+"\n\n표현: "+(r.chunks.length?r.chunks.map(c=>"[["+noteFile(c)+"]]").join(" "):"")+
     "\n\n## 바꿔 말하기\n- \n\n## 카드\n"+(ko||"뜻")+" :: "+en+"\n\n#flashcards\n";
 }
 function sendUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true)}
@@ -376,15 +376,15 @@ const SENT_F='file.inFolder("02 문장")';
 const TABLE=(name,extra)=>"  - type: table\n    name: "+name+"\n"+(extra||"")+"    order:\n      - file.name\n      - note.의도\n      - note.출처\n      - note.위치\n      - note.숙련\n";
 function sourceMd(kind){return "---\n종류: "+kind+"\n"+(kind==="책"?"시작일: "+S.start+"\n진도: Day 1\n":"")+"---\n\n## 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("이 출처 문장"))}
 const SETUP=[
- ["시작","00 홈/시작",()=>"# 시작\n\n## 연습 중\n"+baseBlock([SENT_F,"'note[\"숙련\"] != \"입에 붙음\"'"],TABLE("연습 목록"))+
+ ["시작","00 홈/시작",()=>"## 연습 중\n"+baseBlock([SENT_F,"'note[\"숙련\"] != \"입에 붙음\"'"],TABLE("연습 목록"))+
    "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n"))+
    "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n\n## 연습 방법\n- 뜻만 보고 영어로 소리 내어 말하기\n- 입에 붙으면 숙련을 \"입에 붙음\"으로 바꾸기\n"],
  [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
  ["유튜브","01 출처/유튜브",()=>sourceMd("영상")],
  ["업무","01 출처/업무",()=>sourceMd("업무")],
  ["표현 템플릿","99 템플릿/표현",()=>"---\n종류: 표현\n---\n\n뜻: \n\n## 비슷한 표현\n- \n\n## 이 표현이 나온 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("문장"))],
- ["문장 템플릿","99 템플릿/문장",()=>"---\n출처: \n위치: \n의도: \n숙련: 새 문장\n이어짐: \ntags:\n  - 문장\n---\n\n# \n\n뜻: \n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
- ["일지 안내","04 일지/일지 사용법",()=>"# 일지\n\n하루 한 줄: 오늘 입에 붙은 문장, 막힌 문장을 적어요. (선택)\n"]
+ ["문장 템플릿","99 템플릿/문장",()=>"---\n출처: \n위치: \n의도: \n숙련: 새 문장\n이어짐: \ntags:\n  - 문장\n---\n\n뜻: \n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
+ ["일지 안내","04 일지/일지 사용법",()=>"하루 한 줄: 오늘 입에 붙은 문장, 막힌 문장을 적어요. (선택)\n"]
 ];
 function renderSetup(){const el=document.getElementById("setupList");if(!el)return;
   // group buttons under their folder so folder numbers and button order don't mix
