@@ -101,7 +101,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
 .warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
 .chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
-.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.aisel{display:inline-flex;align-items:center;gap:6px;font-size:.85rem}.aisel select{font:inherit;font-size:.8rem;padding:4px;max-width:12em}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
 .obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
@@ -125,6 +125,8 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
     <div class="controls">
       <label for="startDate">시작일 <input type="date" id="startDate"></label>
       <button class="primary" id="goToday" type="button">오늘로 이동</button>
+      <label class="aisel" for="aiMode">검사 AI <select id="aiMode"><option value="auto">Gemini → 안 되면 Claude</option><option value="gemini">Gemini만</option><option value="claude">Claude만</option></select></label>
+      <button type="button" id="aiKeys">키 설정</button>
       <span class="sync" id="sync">저장 확인 중…</span>
     </div>
   </header>
@@ -160,6 +162,8 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <label class="fld" for="obsFolder">문장 폴더 <input id="obsFolder" placeholder="02 문장"></label>
       </div>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
+      <label class="fld" for="claudeKey">Claude API 키 (선택, 유료) <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
+      <p class="note">Claude 키 받는 곳: console.anthropic.com → 로그인 → 결제 수단·크레딧 충전 → <b>API Keys → Create Key</b>. 가벼운 모델(Haiku)을 써서 문장 하나에 1원도 안 돼요. Gemini가 붐비거나 하루 사용량이 다 찼을 때만 쓰게 하려면 위 "검사 AI"를 "Gemini → 안 되면 Claude"로 두세요.</p>
       <p class="note">키가 없으면 시험 모드예요. 표현과 의도는 간단한 규칙으로 추측하고, 뜻은 비워요. 키는 이 휴대폰에만 저장돼요.</p>
       <p class="note"><b>볼트 초기 설정</b>: ○ 표시된 노트를 한 번씩 누르세요. 📁는 옵시디언 폴더예요. 누를 때마다 옵시디언이 열리고 노트가 하나 생겨요. 뒤로 가기로 돌아와 다음 버튼을 누르면 돼요.</p>
       <div class="setup" id="setupList"></div>
@@ -284,6 +288,12 @@ function sentLinks(l){
 }
 // Gemini check: Korean meaning + grammar feedback, cached per sentence (never rewrites the memo)
 const GK="gemini_key_v1";
+const CK="claude_key_v1",AM="ai_mode_v1",CLAUDE_MODEL="claude-haiku-5-5";
+function ckey(){try{return localStorage.getItem(CK)||""}catch(e){return ""}}
+function aiMode(){try{return localStorage.getItem(AM)||"auto"}catch(e){return "auto"}}
+function useGemini(){return aiMode()!=="claude"&&!!gkey()}
+function useClaude(){return aiMode()!=="gemini"&&!!ckey()}
+function anyAI(){return useGemini()||useClaude()}
 function gkey(){try{return localStorage.getItem(GK)||""}catch(e){return ""}}
 function skey(en){return en.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9' ]/g," ").replace(/\s+/g," ").trim()}
 function cardSentences(i){const out=[];(i==="spot"?[S.spotText]:[S.ex[i],S.my[i]]).forEach(t=>String(t||"").split(/\r?\n/).forEach(raw=>{const r=parseLine(raw);if(r&&!out.some(x=>skey(x.en)===skey(r.en)))out.push(r)}));return out}
@@ -320,7 +330,7 @@ function sentenceMd(en,r,ctx){
 function sendUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true)}
 function chkHtml(i){
   const list=cardSentences(i);if(!list.length)return "";
-  const ctx=ctxOf(i),key=!!gkey();let h="";
+  const ctx=ctxOf(i),key=anyAI();let h="";
   list.forEach(r=>{const k=skey(r.en),c=resOf(r.en),sent=S.sent[k];c.ko=S.ko[k]!=null&&S.ko[k]!==""?S.ko[k]:(r.ko||c.ko||"");
     const sel='<select data-intent="'+escH(k)+'" data-g="'+i+'" aria-label="의도">'+INTENTS.map(x=>'<option'+(x===c.intent?" selected":"")+'>'+x+'</option>').join("")+'</select>';
     if(!c.ok){h+='<div class="ci ng"><div>✗ '+markWrong(r.en,c.wrong,true)+'</div><div>→ <b>'+escH(c.fixed||"")+'</b></div><div class="why">'+escH(c.why||"")+'</div>'+
@@ -341,7 +351,7 @@ function renderChk(i){const el=document.getElementById("chk-"+i);if(el)el.innerH
 // Checks run one at a time (fewer "busy" errors), retry with growing waits, switch models,
 // and if Google is still busy, try again by themselves later instead of showing an error.
 let chkQueue=Promise.resolve(),chkAuto={},chkNote={};
-function checkCard(i){const key=gkey();if(!key||chkBusy[i])return;
+function checkCard(i){const key=gkey();if(!anyAI()||chkBusy[i])return;
   if(!cardSentences(i).some(r=>!S.chk[skey(r.en)])){renderChk(i);return}
   chkBusy[i]=true;chkErr[i]="";chkNote[i]="";renderChk(i);
   chkQueue=chkQueue.then(()=>runCheck(i,key)).catch(()=>{});}
@@ -364,18 +374,35 @@ async function runCheck(i,key){
   }
   const busy=st=>st===503||st===500||st===502||st===504||st===0;
   let res=null,last=0,hard="";
+  function apply(txt){const arr=JSON.parse(String(txt).replace(/^[\s\S]*?(\[)/,"$1").replace(/\][^\]]*$/,"]"));if(!Array.isArray(arr))throw 0;
+    todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
+    save();chkBusy[i]=false;chkAuto[i]=0;chkNote[i]="";chkErr[i]="";renderChk(i)}
+  async function viaClaude(){
+    for(let t=0;t<2;t++){
+      try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),30000);
+        const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",signal:ac.signal,headers:{"content-type":"application/json","x-api-key":ckey(),"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+          body:JSON.stringify({model:CLAUDE_MODEL,max_tokens:2000,messages:[{role:"user",content:prompt+"\nReply with the JSON array only."}]})}).finally(()=>clearTimeout(tm));
+        if(r.status===401||r.status===403)return "Claude 키가 맞지 않아요";
+        if(r.status===400){let d="";try{d=(await r.json()).error.message}catch(e){}if(/credit|billing/i.test(d))return "Claude 크레딧이 없어요 (console.anthropic.com에서 충전)";}
+        if(r.ok){const d=await r.json();apply(d.content.map(x=>x.text||"").join(""));return true}
+      }catch(e){}
+      await new Promise(z=>setTimeout(z,2000*(t+1)));
+    }
+    return false;
+  }
+  if(!useGemini()){const ok=await viaClaude();if(ok===true)return;chkBusy[i]=false;
+    if(typeof ok==="string"){chkErr[i]=ok;chkNote[i]="";renderChk(i);return}
+    chkErr[i]="Claude 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";chkNote[i]="";renderChk(i);return}
   try{
     outer: for(const model of ["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-flash-latest","gemini-flash-lite-latest"]){
-      for(let t=0;t<3;t++){
+      const tries=useClaude()?1:3;   // with a Claude key, move on to Claude sooner
+      for(let t=0;t<tries;t++){
         try{res=await call(model,true);
           if(res.status===400){const tx=await res.clone().text();if(/think/i.test(tx))res=await call(model,false)}
           last=res.status;}
         catch(e){res=null;last=0;if(e.message==="Failed to fetch"&&!navigator.onLine){hard="인터넷 연결이 없어요";break outer}}
         if(res&&res.ok){
-          try{const data=await res.json();const txt=data.candidates[0].content.parts.map(p=>p.text||"").join("");
-            const arr=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim());if(!Array.isArray(arr))throw 0;
-            todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
-            save();chkBusy[i]=false;chkAuto[i]=0;chkNote[i]="";renderChk(i);return;
+          try{const data=await res.json();apply(data.candidates[0].content.parts.map(p=>p.text||"").join(""));return;
           }catch(e){last=0;await wait(1000);continue}   // odd answer: just ask again
         }
         if(res&&(res.status===400||res.status===403)){let d="";try{d=(await res.json()).error.message}catch(e){}if(/key/i.test(d)){hard="API 키가 맞지 않아요";break outer}}
@@ -386,6 +413,7 @@ async function runCheck(i,key){
       }
     }
   }catch(e){}
+  if(useClaude()&&hard!=="인터넷 연결이 없어요"){chkNote[i]="Gemini가 안 돼서 Claude로 검사하는 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;if(typeof ok==="string")hard=hard||ok}
   chkBusy[i]=false;
   if(hard){chkErr[i]=hard;chkNote[i]="";renderChk(i);return}
   // still failing: try again by itself later (30s, then 90s), only then show an error
@@ -727,6 +755,12 @@ function updIndex(){const f=(S.obs.folder||"").trim().replace(/^\/+|\/+$/g,"");d
 document.getElementById("inClaudeWarn").hidden=!IN_CLAUDE;
 
 const gemIn=document.getElementById("gemKey");gemIn.value=gkey();
+const claudeIn=document.getElementById("claudeKey");claudeIn.value=ckey();
+const aiSel=document.getElementById("aiMode");aiSel.value=aiMode();
+function recheckAll(){renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})}
+claudeIn.addEventListener("change",()=>{try{localStorage.setItem(CK,claudeIn.value.trim())}catch(e){}recheckAll()});
+aiSel.addEventListener("change",()=>{try{localStorage.setItem(AM,aiSel.value)}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
+document.getElementById("aiKeys").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;b.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>(aiSel.value==="claude"?claudeIn:gemIn).focus(),400)});
 gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})});
 // spot box
 const spotBox=document.getElementById("spotBox"),spotText=document.getElementById("spotText"),spotLoc=document.getElementById("spotLoc");
@@ -742,7 +776,7 @@ spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.s
 spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
 document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");save();showSpot()});
 document.getElementById("setupList").addEventListener("click",e=>{const a=e.target.closest("[data-setup]");if(a){S.setup[SETUP[+a.dataset.setup][1]]=Date.now();save();setTimeout(renderSetup,400)}});
-setTimeout(()=>{if(!gkey())return;checkCard("spot");slots.forEach(x=>{if(x.type==="lesson"&&cardSentences(x.idx).some(r=>!S.chk[skey(r.en)]))checkCard(x.idx)})},800);
+setTimeout(()=>{if(!anyAI())return;checkCard("spot");slots.forEach(x=>{if(x.type==="lesson"&&cardSentences(x.idx).some(r=>!S.chk[skey(r.en)]))checkCard(x.idx)})},800);
 function showObs(){vaultIn.value=S.obs.vault||"";folderIn.value=S.obs.folder||"";renderSetup();showSpot()}
 showObs();
 function obsSettings(){S.obs={vault:vaultIn.value,folder:folderIn.value};save();renderSetup();renderChk("spot");slots.forEach(x=>{if(x.type==="lesson")renderChk(x.idx)});document.querySelectorAll(".obs-link[id^='obs-']").forEach(a=>updObs(a.id.slice(4)))}
