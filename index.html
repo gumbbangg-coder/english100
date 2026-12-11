@@ -101,7 +101,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
 .warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
 .chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
-.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
 .obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
@@ -225,7 +225,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -313,20 +313,21 @@ function ctxOf(i){return i==="spot"?{src:S.spotSrc||"유튜브",loc:S.spotLoc||"
 function noteFile(en){return en.replace(/[*"\\/<>:|?#^\[\]]/g,"").replace(/[.!\s]+$/,"").replace(/\s+/g," ").trim().slice(0,120)}
 function sentenceMd(en,r,ctx){
   const q=x=>JSON.stringify(String(x||""));const ko=r.ko||"";
-  return "---\n출처: "+q("[["+ctx.src+"]]")+"\n위치: "+q(ctx.loc)+"\n의도: "+q(r.intent)+"\n숙련: 새 문장\n이어짐: \"\"\ntags:\n  - 문장\n---\n\n"+
-    "뜻: "+(ko||"(뜻을 적어 주세요)")+"\n\n표현: "+(r.chunks.length?r.chunks.map(c=>"[["+noteFile(c)+"]]").join(" "):"")+
-    "\n\n## 바꿔 말하기\n- \n\n## 카드\n"+(ko||"뜻")+" :: "+en+"\n\n#flashcards\n";
+  return "---\n뜻: "+q(ko)+"\n입에 붙음: false\n출처: "+q("[["+ctx.src+"]]")+"\n위치: "+q(ctx.loc)+"\n의도: "+q(r.intent)+"\n이어짐: \"\"\ntags:\n  - 문장\n---\n\n"+
+    "표현: "+(r.chunks.length?r.chunks.map(c=>"[["+noteFile(c)+"]]").join(" "):"")+
+    "\n\n## 바꿔 말하기\n- \n\n## 카드\n"+(ko||"(뜻)")+" :: "+en+"\n\n#flashcards\n";
 }
 function sendUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true)}
 function chkHtml(i){
   const list=cardSentences(i);if(!list.length)return "";
   const ctx=ctxOf(i),key=!!gkey();let h="";
-  list.forEach(r=>{const k=skey(r.en),c=resOf(r.en),sent=S.sent[k];
+  list.forEach(r=>{const k=skey(r.en),c=resOf(r.en),sent=S.sent[k];c.ko=S.ko[k]!=null&&S.ko[k]!==""?S.ko[k]:(r.ko||c.ko||"");
     const sel='<select data-intent="'+escH(k)+'" data-g="'+i+'" aria-label="의도">'+INTENTS.map(x=>'<option'+(x===c.intent?" selected":"")+'>'+x+'</option>').join("")+'</select>';
     if(!c.ok){h+='<div class="ci ng"><div>✗ '+markWrong(r.en,c.wrong,true)+'</div><div>→ <b>'+escH(c.fixed||"")+'</b></div><div class="why">'+escH(c.why||"")+'</div><small>메모장에서 고치면 다시 검사해요. 틀린 문장은 보내지 않아요.</small></div>';return}
-    h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b> <small>'+escH(c.ko||(key?"뜻 검사 전":"뜻은 Gemini 연결 후 자동"))+'</small></div>'+
+    h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b></div>'+
+      (sent?'<small>'+escH(c.ko)+'</small>':'<input class="koin" data-ko="'+escH(k)+'" value="'+escH(c.ko)+'" placeholder="'+(key?"뜻 (검사하면 자동)":"뜻 (한국어로 적기)")+'" aria-label="뜻">')+
       '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
-      (sent?'<span class="sent">✓ 보냄</span>':'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
+      (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>':'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
   });
   if(chkBusy[i])h+='<p class="note">검사 중… (보통 5~15초)</p>';
   else if(chkErr[i])h+='<p class="note bad">검사 실패: '+escH(chkErr[i])+'</p>';
@@ -373,24 +374,26 @@ async function checkCard(i){
 // Vault setup: one obsidian://new per note (a link cannot create several files or .base files, so views are ```base blocks inside notes)
 function baseBlock(filters,view){return "```base\nfilters:\n  and:\n"+filters.map(f=>"    - "+f+"\n").join("")+"views:\n"+view+"```\n"}
 const SENT_F='file.inFolder("02 문장")';
-const TABLE=(name,extra)=>"  - type: table\n    name: "+name+"\n"+(extra||"")+"    order:\n      - file.name\n      - note.의도\n      - note.출처\n      - note.위치\n      - note.숙련\n";
-function sourceMd(kind){return "---\n종류: "+kind+"\n"+(kind==="책"?"시작일: "+S.start+"\n진도: Day 1\n":"")+"---\n\n## 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("이 출처 문장"))}
+const TABLE=(name,extra,cols)=>"  - type: table\n    name: "+name+"\n"+(extra||"")+"    order:\n"+(cols||["file.name","note.뜻","note.입에 붙음","note.의도","note.위치"]).map(c=>"      - "+c+"\n").join("");
+const NOT_DONE="'note[\"입에 붙음\"] != true'";function sourceMd(kind){return "---\n종류: "+kind+"\n"+(kind==="책"?"시작일: "+S.start+"\n진도: Day 1\n":"")+"---\n\n## 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("이 출처 문장"))}
 const SETUP=[
- ["시작","00 홈/시작",()=>"## 연습 중\n"+baseBlock([SENT_F,"'note[\"숙련\"] != \"입에 붙음\"'"],TABLE("연습 목록"))+
-   "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n"))+
-   "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n\n## 연습 방법\n- 뜻만 보고 영어로 소리 내어 말하기\n- 입에 붙으면 숙련을 \"입에 붙음\"으로 바꾸기\n"],
+ ["시작","00 홈/시작",()=>"## 연습: 뜻 보고 영어로 말하기\n표 위 이름(뜻만 보기)을 눌러 **정답 보기**로 바꾸면 영어가 보여요. 입에 붙으면 체크하세요.\n\n"+
+   baseBlock([SENT_F,NOT_DONE],TABLE("뜻만 보기","",["note.뜻","note.입에 붙음"])+TABLE("정답 보기","",["note.뜻","file.name","note.입에 붙음"]))+
+   "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n",["note.뜻","file.name","note.입에 붙음","note.출처","note.위치"]))+
+   "\n## 입에 붙은 문장\n"+baseBlock([SENT_F,"'note[\"입에 붙음\"] == true'"],TABLE("입에 붙음","",["note.뜻","file.name"]))+
+   "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n"],
  [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
  ["유튜브","01 출처/유튜브",()=>sourceMd("영상")],
  ["업무","01 출처/업무",()=>sourceMd("업무")],
  ["표현 템플릿","99 템플릿/표현",()=>"---\n종류: 표현\n---\n\n뜻: \n\n## 비슷한 표현\n- \n\n## 이 표현이 나온 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("문장"))],
- ["문장 템플릿","99 템플릿/문장",()=>"---\n출처: \n위치: \n의도: \n숙련: 새 문장\n이어짐: \ntags:\n  - 문장\n---\n\n뜻: \n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
+ ["문장 템플릿","99 템플릿/문장",()=>"---\n뜻: \n입에 붙음: false\n출처: \n위치: \n의도: \n이어짐: \ntags:\n  - 문장\n---\n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
  ["일지 안내","04 일지/일지 사용법",()=>"하루 한 줄: 오늘 입에 붙은 문장, 막힌 문장을 적어요. (선택)\n"]
 ];
 function renderSetup(){const el=document.getElementById("setupList");if(!el)return;
   // group buttons under their folder so folder numbers and button order don't mix
   const groups={};SETUP.forEach(([label,file,md],k)=>{const f=file.split("/")[0];(groups[f]=groups[f]||[]).push([file,md,k])});
   el.innerHTML=Object.keys(groups).sort().map(f=>'<div class="sgrp"><div class="sfold">📁 '+escH(f)+'</div>'+groups[f].map(([file,md,k])=>{const done=S.setup[file];
-    return '<div class="crow">'+(done?'<span class="sent">✓</span>':'<span class="sent off">○</span>')+'<a class="obs-link'+(done?' sub':'')+'" data-setup="'+k+'" href="'+escH(newUri(file,md(),true))+'">'+escH(file.split("/").slice(1).join("/"))+'</a></div>'}).join("")+'</div>').join("")}
+    return '<div class="crow">'+(done?'<span class="sent">✓</span>':'<span class="sent off">○</span>')+'<a class="obs-link'+(done?' sub':'')+'" data-setup="'+k+'" href="'+escH(newUri(file,md(),file.indexOf("99 템플릿")===0))+'">'+escH(file.split("/").slice(1).join("/"))+'</a></div>'}).join("")+'</div>').join("")}
 // "영어 문장장": every sentence in one note, grouped by situation, Korean cue first (retrieval practice)
 const SITU=[
  ["💬 기분·상태",/\b(happy|sad|tired|busy|worried|excited|afraid|scared|sorry|angry|upset|bored|nervous|sick|hungry|full|ready|interested|okay|fine|good at|love|stressed|sleepy)\b/],
@@ -663,7 +666,12 @@ list.addEventListener("input",e=>{
   if(t.dataset.pe){const n=t.dataset.pe;S.pat[n]=S.pat[n]||{};S.pat[n].e=t.value;save()}
   if(t.dataset.pk){const n=t.dataset.pk;S.pat[n]=S.pat[n]||{};S.pat[n].k=t.value;save()}
 });
-function markSent(a){const g=a.dataset.g;S.sent[a.dataset.send]=Date.now();save();setTimeout(()=>renderChk(g==="spot"?g:+g),400)}
+function findEn(g,k){const r=cardSentences(g==="spot"?g:+g).find(x=>skey(x.en)===k);return r}
+function markSent(a){const g=a.dataset.g,k=a.dataset.send,gi=g==="spot"?g:+g,r=findEn(g,k);
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi))}S.sent[a.dataset.send]=Date.now();save();setTimeout(()=>renderChk(g==="spot"?g:+g),400)}
+function unSend(b){if(!confirmSoft(b))return;delete S.sent[b.dataset.unsend];save();renderChk(b.dataset.g==="spot"?"spot":+b.dataset.g)}
+function confirmSoft(b){if(b.dataset.armed)return true;b.dataset.armed="1";b.textContent="옵시디언에서 지운 뒤 한 번 더 누르세요";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="✓ 보냄 · 다시 보내기"}},4000);return false}
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ko!==undefined){S.ko[t.dataset.ko]=t.value;save()}});
 list.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk(+t.dataset.g)}});
 list.addEventListener("focusout",e=>{const t=e.target;const ci=t.dataset.ex!==undefined?t.dataset.ex:t.dataset.my!==undefined?t.dataset.my:null;if(ci!==null){renderChk(+ci);checkCard(+ci)}});
 list.addEventListener("focusout",e=>{if(e.target.dataset.pe){const n=+e.target.dataset.pe;const s=slots.find(x=>x.day===n&&x.type==="lesson");if(s)refreshCard(s.idx)}});
@@ -680,6 +688,8 @@ list.addEventListener("click",e=>{
   const ol=e.target.closest(".obs-link[id^='obs-']");
   const sd=e.target.closest("[data-send]");
   if(sd){markSent(sd);return}
+  const us=e.target.closest("[data-unsend]");
+  if(us){unSend(us);return}
   const rc=e.target.closest("[data-recheck]");
   if(rc){const g=rc.dataset.recheck;checkCard(g==="spot"?g:+g);return}
   const nb=e.target.closest(".nb-link");
@@ -705,6 +715,7 @@ spotLoc.addEventListener("input",()=>{S.spotLoc=spotLoc.value;save()});
 spotLoc.addEventListener("change",()=>renderChk("spot"));
 spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.spotSrc=b.dataset.src;save();showSpot();return}
   const sd=e.target.closest("[data-send]");if(sd){markSent(sd);return}
+  const us=e.target.closest("[data-unsend]");if(us){unSend(us);return}
   const rc=e.target.closest("[data-recheck]");if(rc){checkCard("spot");return}});
 spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
 document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");save();showSpot()});
