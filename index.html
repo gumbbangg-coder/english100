@@ -355,14 +355,20 @@ async function checkCard(i){
       body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:gc})})}finally{clearTimeout(tm)}
   }
   try{
-    let res=null;
-    for(const model of ["gemini-2.5-flash","gemini-flash-latest"]){
-      res=await call(model,true);
-      if(res.status===400){const t=await res.clone().text();if(/think/i.test(t))res=await call(model,false)}
-      if(res.status!==404)break;
+    let res=null;const wait=ms=>new Promise(r=>setTimeout(r,ms));
+    // busy (503/500) -> retry, then fall back to another model; quota (429) -> next model
+    outer: for(const model of ["gemini-2.5-flash","gemini-flash-latest","gemini-2.5-flash-lite","gemini-flash-lite-latest"]){
+      for(let t=0;t<2;t++){
+        res=await call(model,true);
+        if(res.status===400){const tx=await res.clone().text();if(/think/i.test(tx))res=await call(model,false)}
+        if(res.ok)break outer;
+        if(res.status===503||res.status===500){chkErr[i]="";const el=document.getElementById("chk-"+i);if(el&&t===0)el.insertAdjacentHTML("beforeend",'<p class="note">Google 서버가 붐벼서 다시 시도하는 중…</p>');await wait(2500*(t+1));continue}
+        break;
+      }
+      if(![404,429,500,503].includes(res.status))break;
     }
     if(!res.ok){let d="";try{d=(await res.json()).error.message}catch(e){}
-      throw new Error(res.status===429?"무료 한도 초과, 잠시 후 다시 해 주세요":(res.status===400||res.status===403)&&/key/i.test(d)?"API 키가 맞지 않아요":"오류 "+res.status+(d?": "+d.slice(0,120):""))}
+      throw new Error(res.status===503||res.status===500?"Google 서버가 붐벼요. 잠시 후 \"검사하기\"를 다시 눌러 주세요":res.status===429?"오늘 무료 사용량을 다 썼어요. 내일 다시 하거나 잠시 후 다시 해 주세요":(res.status===400||res.status===403)&&/key/i.test(d)?"API 키가 맞지 않아요":"오류 "+res.status+(d?": "+d.slice(0,120):""))}
     const data=await res.json();
     const txt=data.candidates[0].content.parts.map(p=>p.text||"").join("");
     const arr=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim());
