@@ -1,0 +1,779 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+</head>
+<body>
+<title>영어회화 100일 체크</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout: one narrow column like a pocket study log; sticky progress header, weeks fold open */
+:root{
+  --bg:#f3f5f0; --paper:#ffffff; --ink:#1d2f2b; --muted:#5f6f69; --line:#d9e0d8;
+  --green:#3f7d3a; --green-soft:#e3efdc; --marker:#f4d64e; --marker-soft:#fbf1c2;
+  --review:#6b4fa0; --review-soft:#eee8f7; --today:#1f6f8b;
+  --f-display:"Gowun Batang", "Noto Serif KR", serif;
+  --f-body:"Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --f-mono:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141a18; --paper:#1d2522; --ink:#e7eee9; --muted:#9db0a8; --line:#2f3b37;
+  --green:#7fc275; --green-soft:#243a25; --marker:#e6c63c; --marker-soft:#3a3420;
+  --review:#b9a0e8; --review-soft:#2c2540; --today:#5fb8d6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141a18; --paper:#1d2522; --ink:#e7eee9; --muted:#9db0a8; --line:#2f3b37;
+  --green:#7fc275; --green-soft:#243a25; --marker:#e6c63c; --marker-soft:#3a3420;
+  --review:#b9a0e8; --review-soft:#2c2540; --today:#5fb8d6; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:12px max(16px,env(safe-area-inset-left,0px)) 12px}
+h1{font-family:var(--f-display);font-size:1.35rem;margin:0;text-wrap:balance}
+.sub{color:var(--muted);font-size:.82rem;margin:2px 0 10px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.bar>i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
+.stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.stats b{color:var(--ink)}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.controls label{font-size:.82rem;color:var(--muted);display:flex;gap:6px;align-items:center}
+input[type=date]{font:inherit;font-size:.85rem;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+button{font:inherit;font-size:.82rem;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+button:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--today);outline-offset:2px}
+
+details.box{background:var(--paper);border:1px solid var(--line);border-radius:10px;margin-top:16px}
+details.box>summary{cursor:pointer;padding:12px 14px;font-weight:700;list-style:none;display:flex;justify-content:space-between;gap:8px}
+details.box>summary::after{content:"펼치기";font-weight:400;font-size:.78rem;color:var(--muted)}
+details.box[open]>summary::after{content:"접기"}
+.routine{padding:0 14px 14px;display:grid;gap:10px}
+.slot{display:grid;grid-template-columns:4.6rem 1fr;gap:8px;font-size:.88rem}
+.slot .t{font-family:var(--f-mono);font-size:.75rem;color:var(--green);font-weight:700;padding-top:2px}
+.slot p{margin:0}
+.note{font-size:.8rem;color:var(--muted);background:var(--bg);border-radius:8px;padding:8px 10px}
+
+.week{margin-top:22px}
+.week>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:2px solid var(--ink)}
+.week>summary h2{font-family:var(--f-display);font-size:1.05rem;margin:0}
+.week>summary span{font-family:var(--f-mono);font-size:.75rem;color:var(--muted)}
+.days{display:grid;gap:10px;margin-top:10px}
+
+.day{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:8px;min-width:0}
+.day.is-today{border:2px solid var(--today)}
+.day.done{background:var(--green-soft)}
+.day.min{background:var(--marker-soft)}
+.day.review{border-left:4px solid var(--review)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.date{font-family:var(--f-mono);font-size:.75rem;color:var(--muted)}
+.date .tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:4px;background:var(--today);color:var(--paper);font-family:var(--f-body);font-size:.7rem}
+.state{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--muted)}
+.done .state{background:var(--green);color:var(--paper)}
+.min .state{background:var(--marker);color:#2a2410}
+.dnum{font-family:var(--f-mono);font-weight:700;font-size:.78rem;color:var(--green)}
+.review .dnum{color:var(--review)}
+.pat{font-size:1.2rem;font-weight:700;line-height:1.3;margin:0}
+.pat mark{background:linear-gradient(transparent 55%,var(--marker) 55%);color:inherit;padding:0 2px}
+.mean{color:var(--muted);font-size:.85rem;margin:0}
+.chap{font-size:.72rem;color:var(--muted)}
+.wk-list{font-size:.85rem;margin:0;padding-left:1.1rem}
+.checks{display:grid;gap:4px;margin-top:2px}
+.ck{display:grid;grid-template-columns:22px 1fr;gap:8px;align-items:start;font-size:.86rem;padding:5px 0;border-top:1px dashed var(--line);cursor:pointer}
+.ck input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--green)}
+.ck small{display:block;color:var(--muted);font-size:.76rem}
+.ck.opt input{accent-color:var(--review)}
+.ck.minck input{accent-color:#b8920f}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.chip{font-family:var(--f-mono);font-size:.7rem;padding:1px 6px;border-radius:4px;background:var(--review-soft);color:var(--review)}
+.fill{display:flex;gap:6px;flex-wrap:wrap}
+.fill input{flex:1 1 140px;min-width:0;font:inherit;font-size:.85rem;padding:4px 8px;border:1px dashed var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+textarea{width:100%;font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);resize:vertical;min-height:2.4rem}
+.memo summary{font-size:.78rem;color:var(--muted);cursor:pointer}
+.backup{padding:0 14px 14px;display:grid;gap:8px}
+.backup .row{display:flex;gap:8px;flex-wrap:wrap}
+.msg{font-size:.8rem;color:var(--green)}
+footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
+.notes{display:grid;gap:6px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tab{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px;color:var(--muted);font-weight:500}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
+.warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
+.chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:4px;margin:6px 0}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
+.obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
+.fld{display:grid;gap:2px;font-size:.78rem;color:var(--muted);flex:1 1 140px;min-width:0}
+.fld input{font:inherit;font-size:.85rem;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0}
+.sync{font-size:.75rem;color:var(--muted)}
+.sync.ok{color:var(--green)}
+.alarms{display:grid;gap:8px}
+.alarm{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:.86rem}
+.alarm input[type=time]{font:inherit;font-size:.85rem;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+.alarm a{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--ink);color:var(--paper);text-decoration:none;white-space:nowrap}
+@media (prefers-reduced-motion:reduce){.bar>i{transition:none}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <h1>가브리엘의 왕초보 영어회화 · 100일 체크</h1>
+    <p class="sub">하루 1패턴, 6일 학습 + 7일째 주간 복습. 하루 약 60분, 바쁜 날은 최소 15분.</p>
+    <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
+    <div class="stats" id="stats"></div>
+    <div class="controls">
+      <label for="startDate">시작일 <input type="date" id="startDate"></label>
+      <button class="primary" id="goToday" type="button">오늘로 이동</button>
+      <span class="sync" id="sync">저장 확인 중…</span>
+    </div>
+  </header>
+
+  <details class="box" id="alarmBox">
+    <summary>매일 알림 설정 (오전·오후·자기 전)</summary>
+    <div class="backup">
+      <p class="note">이 페이지는 닫혀 있으면 알림을 보낼 수 없어요. 그래서 휴대폰 캘린더에 매일 반복 일정을 넣어 알림을 받는 방식이에요. 시간을 고른 뒤 버튼을 하나씩 눌러 저장하세요. 저장 화면에서 알림을 "이벤트 시작 시"로 바꾸면 정확히 그 시각에 울려요.</p>
+      <div class="alarms" id="alarms"></div>
+      <p class="note">일정은 시작일부터 마지막 날까지 매일 반복돼요. 시작일을 바꿨다면 버튼을 다시 눌러 새로 저장하세요.</p>
+    </div>
+  </details>
+
+  <details class="box" id="routineBox">
+    <summary>하루 루틴 (뇌과학 기반)</summary>
+    <div class="routine">
+      <div class="slot"><span class="t">아침 2~3분</span><p>전날 Day의 한국어 뜻만 보고 영어로 소리 내어 떠올리기. 자는 동안 정리된 기억을 바로 꺼내 굳힙니다.</p></div>
+      <div class="slot"><span class="t">오전 20~30분</span><p>오늘 Day 패턴 구조 분석 → STEP1 예문 5개 각각 소리 내어 5회 → 내 상황으로 문장 2~3개 직접 만들기 (STEP3 포함).</p></div>
+      <div class="slot"><span class="t">오후 20~30분</span><p>STEP2 대화 듣고 쉐도잉: 책 보면서 → 책 덮고. 내 목소리 녹음해서 원어민과 비교.</p></div>
+      <div class="slot"><span class="t">자기 전 10분</span><p>한국어만 보고 영어로 소리 내어 말하기. 막힌 문장은 메모에 표시. 간격 복습 Day도 함께 한 번씩.</p></div>
+      <div class="slot"><span class="t">간격 복습</span><p>3일·7일·14일 전에 배운 Day를 카드에 표시해 뒀어요. 한국어→영어로 빠르게 떠올리기만 하면 됩니다.</p></div>
+      <div class="slot"><span class="t">7일째</span><p>주간 복습일: 그 주 6개 패턴을 섞어서 떠올리고, 그 주 문장으로 1분 혼잣말 녹음.</p></div>
+      <p class="note">완료 기준: 오전·오후·자기 전 3개를 체크하면 "완료", 바쁜 날 15분 최소 루틴만 했으면 "최소"로 표시돼요. 끊기지 않는 게 양보다 중요합니다.</p>
+    </div>
+  </details>
+
+  <details class="box" id="obsBox">
+    <summary>옵시디언 설정 · 볼트 초기 설정</summary>
+    <div class="backup">
+      <p class="warn" id="inClaudeWarn" hidden><b>Claude 앱 안에서는 옵시디언으로 보내기가 막혀요.</b> 이 페이지를 Chrome에서 여세요.</p>
+      <div class="row">
+        <label class="fld" for="obsVault">볼트 이름 <input id="obsVault" placeholder="English100"></label>
+        <label class="fld" for="obsFolder">문장 폴더 <input id="obsFolder" placeholder="02 문장"></label>
+      </div>
+      <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
+      <p class="note">키가 없으면 시험 모드예요. 표현과 의도는 간단한 규칙으로 추측하고, 뜻은 비워요. 키는 이 휴대폰에만 저장돼요.</p>
+      <p class="note"><b>볼트 초기 설정</b>: 위에서부터 한 번씩 누르세요. 누를 때마다 옵시디언이 열리고 노트가 하나 생겨요. 뒤로 가기로 돌아와 다음 버튼을 누르면 돼요.</p>
+      <div class="setup" id="setupList"></div>
+      <p class="note">보낸 문장 노트는 다시 덮어쓰지 않아요. 보낸 뒤 고칠 것은 옵시디언에서 고치세요. (복습 기록이 노트 안에 저장돼서예요)</p>
+    </div>
+  </details>
+
+  <details class="box" id="spotBox">
+    <summary>스팟 문장 (유튜브 · 업무)</summary>
+    <div class="backup">
+      <div class="row" role="radiogroup" aria-label="출처"><button type="button" class="srcb" data-src="유튜브">유튜브</button><button type="button" class="srcb" data-src="업무">업무</button></div>
+      <label class="fld" for="spotLoc">위치 <input id="spotLoc" placeholder="영상 링크·시간, 또는 업무 상황"></label>
+      <textarea id="spotText" rows="3" aria-label="스팟 문장" placeholder="들은 영어 문장, 한 줄에 하나씩"></textarea>
+      <div class="chk" id="chk-spot" aria-live="polite"></div>
+      <div class="row"><button type="button" id="spotClear">보낸 문장 지우기</button></div>
+    </div>
+  </details>
+
+  <main id="list"></main>
+
+  <details class="box">
+    <summary>기록 백업 / 복원</summary>
+    <div class="backup">
+      <p class="note">체크 기록은 이 휴대폰 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 다른 기기에서 열면 보이지 않으니, 가끔 백업 코드를 복사해 메모장에 붙여 두세요.</p>
+      <div class="row"><button type="button" id="copyBackup">백업 코드 복사</button><button type="button" id="restoreBackup">붙여넣은 코드로 복원</button></div>
+      <textarea id="backupText" rows="3" placeholder="여기에 백업 코드를 붙여넣고 '복원'을 누르세요"></textarea>
+      <span class="msg" id="backupMsg" aria-live="polite"></span>
+    </div>
+  </details>
+
+</div>
+
+<script>
+(function(){
+const CH = {1:"Ch.1 내 상태와 기분 말하기",2:"Ch.2 지금 하고 있는 일 말하기",3:"Ch.3 앞으로의 계획과 할 일 말하기",4:"Ch.4 기본 동사로 내 생각 표현하기",5:"Ch.5 한 단계 더 자연스럽게 말하기",6:"Ch.6 공손하게 요청하고 허락 구하기",7:"Ch.7 상대방이 궁금할 때 질문하기",8:"Ch.8 질문과 제안으로 대화 확장하기"};
+const P = [null,
+["I'm at ~","나 ~에 있어"],["I'm in ~","나 ~(안)에 있어 / ~ 상태야"],["I'm interested in ~","난 ~에 관심 있어 / 흥미 있어"],["I'm good at ~","난 ~을 잘해 / ~에 소질 있어"],["I'm into ~","난 ~을 좋아해 / ~에 빠져 있어"],["I'm afraid of ~","~가 무서워 / ~할까 봐 겁나"],["I'm tired of ~","~에 질렸어 / ~가 지긋지긋해"],["I'm okay with ~","난 ~도 괜찮아 / 상관없어"],["I'm happy with ~","~에 만족해 / ~가 마음에 들어"],["I'm busy with ~","~하느라 바빠"],
+["I'm done with ~","~ 다 끝냈어 / ~랑은 끝이야"],["I'm worried about ~","~가 걱정돼"],["I'm excited to ~","~하게 되어 기대돼 / 설레 / 신나"],["I'm here to ~","~하러 왔어 / ~하러 왔습니다"],["I'm about to ~","(막) ~하려던 참이야"],["I'm ready to ~","~할 준비됐어"],["I'm free to ~","~할 시간 있어 / ~할 수 있어"],["I'm sorry to ~","~해서 미안해 / ~라니 유감이야"],["I'm looking for ~","~을 찾고 있어"],["I'm waiting for ~","~을 기다리고 있어"],
+["I'm preparing for ~","~을 준비하고 있어"],["I'm working on ~","~하는 중이야 / ~ 작업 중이야"],["I'm thinking about ~","~에 대해 생각 중이야 / 고민 중이야"],["I'm dealing with ~","~을 처리하고 있어 / 겪고 있어"],["I'm looking forward to ~","~을 기대하고 있어 / ~가 너무 기대돼"],["I'm trying to ~","~하려고 노력 중이야 / 애쓰는 중이야"],["I'm getting ~","점점 ~해지고 있어"],["I'm going to ~","~할 거야"],["I'll ~","~할게"],["I don't think I'll ~","~ 안 할 것 같아"],
+["I won't be ~","~하지 않을 거야 / ~에 없을 거야"],["I'll be -ing","~하고 있을 거야"],["I'm planning to ~","~할 계획이야"],["I want ~","~을 원해 / ~가 필요해"],["I want to ~","~하고 싶어 / ~할래"],["I like your ~","네 ~이 마음에 들어 / ~이 좋아"],["I like to ~","~하는 걸 좋아해"],["I like -ing","~하는 걸 좋아해 / ~하는 걸 즐겨"],["I have time to ~","~할 시간이 있어"],["I have trouble -ing","~하는 데 어려움이 있어 / ~하는 게 힘들어"],
+["You make me ~","넌 날 ~하게 해"],["Make sure to ~","꼭 ~하도록 해 / 잊지 말고 ~해"],["I'll get ~","내가 ~을 가져올게 / 받을게"],["I get to ~","나 ~하게 됐어"],["I got ~","~을 샀어 / 받았어 / 얻었어"],["Let's ~","~하자"],["Let me ~","내가 ~할게 / 내가 ~하게 해 줘"],["I feel ~","~한 기분이야 / ~라고 느껴"],["I feel like ~","~인 것 같아 / ~하고 싶어"],
+["I don't feel like ~","~하고 싶지 않아 / ~할 기분이 아니야"],["Feel free to ~","편하게 ~하세요 / 마음껏 ~하세요"],["It takes ~","~ 걸려 / ~이 필요해"],["I'll take you to ~","~에 데려다줄게 / 데려갈게"],["I'd like ~","~을 원해요 / ~을 주세요"],["I'd like to ~","~하고 싶어요 / ~하고 싶습니다"],["I might ~","~할지도 몰라 / ~일 수도 있어"],["I could ~","~할 수도 있어"],["I should ~","~해야겠어 / ~하는 게 좋겠어"],["That would be ~","그거 ~하겠네요"],
+["Do you mind if I ~?","~해도 괜찮을까요?"],["Can you ~?","~해 줄 수 있어? / ~할 수 있니?"],["Can I get ~?","~ 좀 주시겠어요? / ~ 좀 받을 수 있을까요?"],["Would you like to ~?","~하시겠어요? / ~하고 싶으신가요?"],["Should I ~?","~하는 게 좋을까요? / ~해야 할까?"],["May I ~?","~해도 될까요?"],["Are you good at ~?","~ 잘해? / ~에 소질 있어?"],["Are you interested in ~?","~에 관심 있어? / 흥미 있어?"],["Are you excited to ~?","~하는 거 기대돼? / 설레? / 신나?"],["Are you ready to ~?","~할 준비됐어?"],
+["Are you free to ~?","~할 시간 돼? / ~할 수 있어?"],["Are you going to ~?","~할 거야?"],["Are you trying to ~?","~하려는 거야? / ~하려고 노력 중이니?"],["Are you waiting for ~?","~을 기다리고 있어?"],["Are you looking for ~?","~을 찾고 있어? / ~을 찾으시나요?"],["Aren't you ~?","~하지 않아?"],["Do you want ~?","~ 원해? / ~ 줄까?"],["Do you want to ~?","~하고 싶어? / ~할래?"],["Do you have ~?","~ 있어? / ~ 있으신가요?"],["Do you like ~?","~ 좋아해? / ~ 마음에 들어?"],
+["Do you like to ~?","~하는 거 좋아해?"],["Do you think ~?","~라고 생각해? / ~인 것 같아?"],["Do you usually ~?","보통 ~해? / 평소에 ~하는 편이야?"],["What are you going to ~?","뭐 ~할 거야? / 뭐 ~할 예정이니?"],["What should I ~?","무엇을 ~해야 할까? / 뭘 ~하면 좋을까?"],["What makes you ~?","뭐가 널 ~하게 해? / 왜 그렇게 ~해?"],["What about ~?","~는 어때? / ~는요?"],["What kind of ~?","어떤 종류의 ~야?"],["Who is your ~?","너의 ~는 누구야? / 누가 네 ~니?"],["Who wants to ~?","누가 ~하고 싶어? / ~할 사람?"],
+["When do you ~?","언제 ~해?"],["When did you ~?","언제 ~했어?"],["Where is ~?","~은 어디에 있어?"],["Where do you ~?","어디서 ~해?"],["Where should I ~?","어디서 ~할까요? / 어디에 ~해야 할까요?"],["Why don't you ~?","~하는 게 어때? / ~해 보는 게 어때?"],["Why do you ~?","왜 ~해? / 어째서 ~하는 거야?"],["Why should I ~?","내가 왜 ~해야 해?"],["How about ~?","~는 어때?"],["How was ~?","~는 어땠어?"],["How often do you ~?","얼마나 자주 ~해?"]
+];
+function chapterOf(d){return d<=18?1:d<=27?2:d<=33?3:d<=53?4:d<=59?5:d<=65?6:d<=82?7:8}
+
+// Build slots: 6 lesson days then 1 weekly review day; last partial week ends with a review
+const slots=[]; let day=1, week=1;
+while(day<=100){
+  const wk=[];
+  for(let i=0;i<6&&day<=100;i++){slots.push({type:"lesson",day,week});wk.push(day);day++}
+  slots.push({type:"review",week,days:wk});week++;
+}
+slots.forEach((s,i)=>s.idx=i);
+const lessonAt=i=>(i>=0&&slots[i]&&slots[i].type==="lesson")?slots[i].day:null;
+
+const KEY="gabriel100_v1";
+let S={start:null,checks:{},memo:{},pat:{}};
+try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw))}}catch(e){}
+const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
+// Fill in the real vault/folder for people who saved the old empty defaults
+function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
+  ["sent","intent","setup"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(!S.spotSrc)S.spotSrc="유튜브";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
+S=Object.assign(BLANK(),S);fixObs();
+function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function save(){S.updatedAt=Date.now();writeLocal();queueRemote()}
+
+// Account sync: the same progress follows the signed-in user to any device
+let remoteRef=null,writing=false,again=false,timer=null;
+const syncEl=()=>document.getElementById("sync");
+function setSync(k){const el=syncEl();if(!el)return;
+  el.className="sync"+(k==="ok"?" ok":"");
+  el.textContent=k==="ok"?"✓ 계정에 자동 저장됨":k==="saving"?"저장 중…":k==="err"?"계정 저장 실패, 이 기기에는 저장됨":"이 기기에만 저장됨";}
+function queueRemote(){if(!remoteRef)return;setSync("saving");clearTimeout(timer);timer=setTimeout(flush,700)}
+async function flush(){
+  if(writing){again=true;return}
+  writing=true;
+  try{await remoteRef.set({state:JSON.stringify(S),updatedAt:S.updatedAt});setSync("ok")}
+  catch(e){setSync("err")}
+  writing=false;
+  if(again){again=false;flush()}
+}
+function hasData(o){return ["checks","memo","pat","ex","my","ai"].some(k=>Object.keys(o[k]||{}).length)}
+
+// Obsidian: one note per Day, written through the obsidian:// link (overwrite keeps it current)
+function noteName(day){return "Day "+String(day).padStart(3,"0")}
+// One sentence per line becomes a list item; lines already starting with - * + or 1. stay as they are
+function toList(t,tag){return String(t||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.replace(/^[•·●▪◦]\s*/,"")).filter(Boolean).map(l=>/^([-*+]|\d+[.)])\s/.test(l)?l:"- "+l).join("\n")}
+const ST_KO={done:"완료",min:"최소","":"진행 전"};
+// Automatic sentence links (no AI): the same chunk or tense ties sentences together across Days
+const DET=/^(the|a|an|my|your|his|her|our|their|this|that|some)$/;
+const STOP=/^(and|but|or|so|because|now|today|tonight|tomorrow|yesterday|right|too|again|soon|later|very|really|please|then|when|if|at|in|on|to|for|with|about|from|of|by|after|before)$/;
+function clean(t){return t.replace(/[?#|^:\/\\\[\]"]/g,"").trim()}
+function chunks(l){
+  const w=l.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z' ]/g," ").split(/\s+/).filter(Boolean), out=[];
+  for(let k=0;k<w.length;k++){
+    if(!/^(at|in|on|to|for|with|about|from)$/.test(w[k]))continue;
+    const ph=[w[k]];let j=k+1;
+    if(w[j]&&DET.test(w[j]))ph.push(w[j++]);
+    let n=0;while(w[j]&&n<2&&!STOP.test(w[j])&&!DET.test(w[j])){ph.push(w[j++]);n++}
+    if(n)out.push(ph.join(" "));
+  }
+  return [...new Set(out)].slice(0,2);
+}
+function tense(l){
+  const t=" "+l.toLowerCase().replace(/[’]/g,"'")+" ";
+  if(/\b(will|won't)\b|'ll\b/.test(t)||/\bgoing to (?!the |a |an |my |your |school|work|bed|church)\w/.test(t))return "미래";
+  if(/\b(have|has)\s+(been|done|gone|seen|had|made|got|\w+ed)\b|'ve\s+\w+/.test(t))return "현재완료";
+  if(/\b(can|could|should|might|may|would|must)\b|'d\b/.test(t))return "조동사";
+  if(/\b(am|is|are)\s+(not\s+)?\w+ing\b|('m|'re|'s)\s+(not\s+)?\w+ing\b/.test(t))return "현재진행";
+  if(/\b(was|were|did|went|got|had|made|saw|came|ate|took|bought|met|left|told|said)\b|^\s*(i|you|we|they|he|she|it)\s+\w+ed\b/.test(t))return "과거";
+  return "현재";
+}
+function sentLinks(l){
+  const body=l.replace(/^([-*+]|\d+[.)])\s+/,"");
+  if(!/[a-z]/i.test(body)||/\[\[/.test(body))return "";
+  return " "+chunks(body).map(c=>"[["+clean(c)+"]]").concat("[[시제 · "+tense(body)+"]]").join(" ");
+}
+// Gemini check: Korean meaning + grammar feedback, cached per sentence (never rewrites the memo)
+const GK="gemini_key_v1";
+function gkey(){try{return localStorage.getItem(GK)||""}catch(e){return ""}}
+function skey(en){return en.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9' ]/g," ").replace(/\s+/g," ").trim()}
+function cardSentences(i){const out=[];(i==="spot"?[S.spotText]:[S.ex[i],S.my[i]]).forEach(t=>String(t||"").split(/\r?\n/).forEach(raw=>{const r=parseLine(raw);if(r&&!out.some(x=>skey(x.en)===skey(r.en)))out.push(r)}));return out}
+function escH(t){return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function markWrong(en,wrong,html){
+  let out=escH(en);
+  (wrong||[]).filter(Boolean).sort((a,b)=>b.length-a.length).forEach(w=>{const ew=escH(w);const k=out.indexOf(ew);if(k>=0)out=out.slice(0,k)+(html?'<span class="bad">':'<span style="color:#e5484d"><u>')+ew+(html?'</span>':'</u></span>')+out.slice(k+ew.length)});
+  return out;
+}
+let chkBusy={},chkErr={};
+const INTENTS=["정보 묻기","정보 주기","부탁","사과","감사","칭찬","거절","동의","반대","제안","불평","위로","감정 표현","기타"];
+function guessIntent(en){const t=en.toLowerCase();
+  if(/\b(sorry|apologi[sz]e)\b/.test(t))return "사과";if(/\b(thank|thanks|appreciate)\b/.test(t))return "감사";
+  if(/^(can|could|would) you\b|\bplease\b/.test(t))return "부탁";if(/^(let's|how about|why don't|shall we)\b/.test(t))return "제안";
+  if(/\?\s*$/.test(t)||/^(what|where|when|who|why|how|do|does|did|are|is|can|may|should)\b/.test(t))return "정보 묻기";
+  if(/\b(happy|sad|tired|worried|excited|afraid|angry|upset|bored|nervous|feel|love)\b/.test(t))return "감정 표현";
+  return "정보 주기"}
+function guessChunks(en){return chunks(en).map(c=>/^(at|in|on) /.test(c)?"be "+c:c)}
+// result for a sentence: Gemini result if we have it, otherwise a local guess (prototype / no key)
+function resOf(en){const k=skey(en),c=S.chk[k];
+  const base=c?Object.assign({},c):{ok:true,ko:"",chunks:guessChunks(en),intent:guessIntent(en),local:true};
+  if(!base.chunks||!base.chunks.length)base.chunks=guessChunks(en);
+  if(!base.intent||INTENTS.indexOf(base.intent)<0)base.intent=guessIntent(en);
+  if(S.intent[k])base.intent=S.intent[k];
+  return base}
+function ctxOf(i){return i==="spot"?{src:S.spotSrc||"유튜브",loc:S.spotLoc||""}:{src:BOOK,loc:"Day "+slots[i].day}}
+function noteFile(en){return en.replace(/[*"\\/<>:|?#^\[\]]/g,"").replace(/[.!\s]+$/,"").replace(/\s+/g," ").trim().slice(0,120)}
+function sentenceMd(en,r,ctx){
+  const q=x=>JSON.stringify(String(x||""));const ko=r.ko||"";
+  return "---\n출처: "+q("[["+ctx.src+"]]")+"\n위치: "+q(ctx.loc)+"\n의도: "+q(r.intent)+"\n숙련: 새 문장\n이어짐: \"\"\ntags:\n  - 문장\n---\n\n"+
+    "# "+en+"\n\n뜻: "+(ko||"(뜻을 적어 주세요)")+"\n\n표현: "+(r.chunks.length?r.chunks.map(c=>"[["+noteFile(c)+"]]").join(" "):"")+
+    "\n\n## 바꿔 말하기\n- \n\n## 카드\n"+(ko||"뜻")+" :: "+en+"\n\n#flashcards\n";
+}
+function sendUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true)}
+function chkHtml(i){
+  const list=cardSentences(i);if(!list.length)return "";
+  const ctx=ctxOf(i),key=!!gkey();let h="";
+  list.forEach(r=>{const k=skey(r.en),c=resOf(r.en),sent=S.sent[k];
+    const sel='<select data-intent="'+escH(k)+'" data-g="'+i+'" aria-label="의도">'+INTENTS.map(x=>'<option'+(x===c.intent?" selected":"")+'>'+x+'</option>').join("")+'</select>';
+    if(!c.ok){h+='<div class="ci ng"><div>✗ '+markWrong(r.en,c.wrong,true)+'</div><div>→ <b>'+escH(c.fixed||"")+'</b></div><div class="why">'+escH(c.why||"")+'</div><small>메모장에서 고치면 다시 검사해요. 틀린 문장은 보내지 않아요.</small></div>';return}
+    h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b> <small>'+escH(c.ko||(key?"뜻 검사 전":"뜻은 Gemini 연결 후 자동"))+'</small></div>'+
+      '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
+      (sent?'<span class="sent">✓ 보냄</span>':'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
+  });
+  if(chkBusy[i])h+='<p class="note">검사 중… (보통 5~15초)</p>';
+  else if(chkErr[i])h+='<p class="note bad">검사 실패: '+escH(chkErr[i])+'</p>';
+  if(key&&!chkBusy[i]&&list.some(r=>!S.chk[skey(r.en)]))h+='<button type="button" data-recheck="'+i+'">검사하기</button>';
+  return h;
+}
+function renderChk(i){const el=document.getElementById("chk-"+i);if(el)el.innerHTML=chkHtml(i)}
+async function checkCard(i){
+  const key=gkey();if(!key||chkBusy[i])return;
+  const todo=cardSentences(i).filter(r=>!S.chk[skey(r.en)]);
+  if(!todo.length){renderChk(i);return}
+  chkBusy[i]=true;renderChk(i);
+  const prompt="You are an English speaking coach for a Korean beginner. For each English sentence below, return a JSON array (same order) of objects: "+
+    "{\"en\": original sentence, \"ko\": natural Korean meaning of the corrected sentence (casual 반말, short), \"ok\": true if the sentence is grammatical and natural, "+
+    "\"wrong\": array of exact substrings copied from the original that are wrong (empty if ok; if a word is missing, give the word before the gap), "+
+    "\"fixed\": corrected sentence (same as original if ok), \"why\": 1-2 short sentences in Korean explaining the mistake simply (empty if ok), "+
+    "\"intent\": one of ["+INTENTS.join(", ")+"], \"chunks\": 1-2 reusable chunks from the corrected sentence (phrasal verbs, collocations, fixed patterns) in base form, lowercase, e.g. \"be at home\", \"look forward to\"; never single words or grammar terms}. "+
+    "Only flag real errors, not style. Sentences:\n"+todo.map(r=>r.en).join("\n");
+  const msg=document.getElementById("chk-"+i);
+  const t0=Date.now();
+  async function call(model,fast){
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),40000);
+    const gc={responseMimeType:"application/json",temperature:0.2};if(fast)gc.thinkingConfig={thinkingBudget:0};
+    try{return await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
+      body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:gc})})}finally{clearTimeout(tm)}
+  }
+  try{
+    let res=null;
+    for(const model of ["gemini-2.5-flash","gemini-flash-latest"]){
+      res=await call(model,true);
+      if(res.status===400){const t=await res.clone().text();if(/think/i.test(t))res=await call(model,false)}
+      if(res.status!==404)break;
+    }
+    if(!res.ok){let d="";try{d=(await res.json()).error.message}catch(e){}
+      throw new Error(res.status===429?"무료 한도 초과, 잠시 후 다시 해 주세요":(res.status===400||res.status===403)&&/key/i.test(d)?"API 키가 맞지 않아요":"오류 "+res.status+(d?": "+d.slice(0,120):""))}
+    const data=await res.json();
+    const txt=data.candidates[0].content.parts.map(p=>p.text||"").join("");
+    const arr=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim());
+    todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
+    save();
+    chkBusy[i]=false;chkErr[i]="";renderChk(i);
+  }catch(e){chkBusy[i]=false;chkErr[i]=e.name==="AbortError"?"응답이 40초 넘게 없어요. 인터넷 연결을 확인하고 다시 눌러 주세요":e.message==="Failed to fetch"?"Gemini에 연결하지 못했어요 (인터넷 또는 파일로 연 페이지 제한)":(e.message||"연결 오류");renderChk(i)}
+}
+// Vault setup: one obsidian://new per note (a link cannot create several files or .base files, so views are ```base blocks inside notes)
+function baseBlock(filters,view){return "```base\nfilters:\n  and:\n"+filters.map(f=>"    - "+f+"\n").join("")+"views:\n"+view+"```\n"}
+const SENT_F='file.inFolder("02 문장")';
+const TABLE=(name,extra)=>"  - type: table\n    name: "+name+"\n"+(extra||"")+"    order:\n      - file.name\n      - note.의도\n      - note.출처\n      - note.위치\n      - note.숙련\n";
+function sourceMd(kind){return "---\n종류: "+kind+"\n"+(kind==="책"?"시작일: "+S.start+"\n진도: Day 1\n":"")+"---\n\n## 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("이 출처 문장"))}
+const SETUP=[
+ ["시작","00 홈/시작",()=>"# 시작\n\n## 연습 중\n"+baseBlock([SENT_F,"'note[\"숙련\"] != \"입에 붙음\"'"],TABLE("연습 목록"))+
+   "\n## 의도별 문장\n"+baseBlock([SENT_F],TABLE("의도별 문장","    groupBy:\n      property: note.의도\n      direction: ASC\n"))+
+   "\n## 출처\n- [["+BOOK+"]]\n- [[유튜브]]\n- [[업무]]\n\n## 연습 방법\n- 뜻만 보고 영어로 소리 내어 말하기\n- 입에 붙으면 숙련을 \"입에 붙음\"으로 바꾸기\n"],
+ [BOOK,"01 출처/"+BOOK,()=>sourceMd("책")],
+ ["유튜브","01 출처/유튜브",()=>sourceMd("영상")],
+ ["업무","01 출처/업무",()=>sourceMd("업무")],
+ ["표현 템플릿","99 템플릿/표현",()=>"---\n종류: 표현\n---\n\n뜻: \n\n## 비슷한 표현\n- \n\n## 이 표현이 나온 문장\n"+baseBlock([SENT_F,"file.hasLink(this.file)"],TABLE("문장"))],
+ ["문장 템플릿","99 템플릿/문장",()=>"---\n출처: \n위치: \n의도: \n숙련: 새 문장\n이어짐: \ntags:\n  - 문장\n---\n\n# \n\n뜻: \n\n표현: \n\n## 바꿔 말하기\n- \n\n## 카드\n뜻 :: English\n\n#flashcards\n"],
+ ["일지 안내","04 일지/일지 사용법",()=>"# 일지\n\n하루 한 줄: 오늘 입에 붙은 문장, 막힌 문장을 적어요. (선택)\n"]
+];
+function renderSetup(){const el=document.getElementById("setupList");if(!el)return;
+  el.innerHTML=SETUP.map(([label,file,md],k)=>'<div class="crow">'+(S.setup[file]?'<span class="sent">✓</span>':'<span class="sent off">'+(k+1)+'</span>')+
+    '<a class="obs-link'+(S.setup[file]?' sub':'')+'" data-setup="'+k+'" href="'+escH(newUri(file,md(),true))+'">'+escH(file)+'</a></div>').join("")}
+// "영어 문장장": every sentence in one note, grouped by situation, Korean cue first (retrieval practice)
+const SITU=[
+ ["💬 기분·상태",/\b(happy|sad|tired|busy|worried|excited|afraid|scared|sorry|angry|upset|bored|nervous|sick|hungry|full|ready|interested|okay|fine|good at|love|stressed|sleepy)\b/],
+ ["🏠 집",/\b(home|house|room|bedroom|kitchen|bed|sofa|couch|bath|shower|dinner|cook|cooking|clean|laundry|tv)\b/],
+ ["🏢 회사·학교",/\b(work|office|meeting|boss|job|project|company|school|class|study|studying|exam|test|homework|teacher|report)\b/],
+ ["☕ 카페·식당",/\b(cafe|café|coffee|restaurant|lunch|breakfast|menu|order|eat|drink|food|tea|pizza|water)\b/],
+ ["🚌 이동·여행",/\b(bus|subway|train|car|taxi|airport|trip|travel|station|hotel|drive|driving|flight|way|vacation)\b/],
+ ["🛍 밖·장소",/\b(shop|store|mall|market|buy|church|library|park|gym|hospital|bank|movie|theater|beach|street|outside)\b/],
+ ["👥 사람·관계",/\b(friend|friends|family|mom|dad|mother|father|wife|husband|kid|kids|son|daughter|brother|sister|boyfriend|girlfriend|people)\b/],
+ ["📅 계획·일정",/\b(tomorrow|tonight|weekend|plan|planning|later|next|schedule|soon)\b/]
+];
+function parseLine(raw){
+  let l=raw.trim().replace(/^[•·●▪◦]\s*/,"").replace(/^([-*+]|\d+[.)])\s+/,"").trim();
+  if(!l)return null;
+  let tag="";const m=l.match(/\s#(\S+)\s*$/);if(m){tag=m[1];l=l.slice(0,m.index).trim()}
+  let en=l,ko="";const sp=l.match(/^(.*?)\s*(?:=|\/|→)\s*(.+)$/);
+  if(sp){en=sp[1].trim();ko=sp[2].trim()}else{const pm=l.match(/^(.*?)\s*\(([^)]*[가-힣][^)]*)\)\s*$/);if(pm){en=pm[1].trim();ko=pm[2].trim()}}
+  if(/[가-힣]/.test(en)&&/[a-z]/i.test(ko)){const t=en;en=ko;ko=t}
+  if(!/[a-z]/i.test(en))return null;
+  let sit=tag?"🏷 "+tag:"";
+  if(!sit){const low=en.toLowerCase();const hit=SITU.find(([,re])=>re.test(low));sit=hit?hit[0]:"🗂 기타"}
+  return {en,ko,sit};
+}
+function notebookMd(){
+  const groups={},order=SITU.map(x=>x[0]);let n=0;const seen=new Set();
+  slots.forEach(s=>{if(s.type!=="lesson")return;const i=s.idx;
+    [S.ex[i],S.my[i]].forEach(t=>String(t||"").split(/\r?\n/).forEach(raw=>{const r=parseLine(raw);if(!r)return;
+      const k=r.en.toLowerCase().replace(/[^a-z' ]/g,"").trim();if(seen.has(k))return;seen.add(k);
+      r.day=s.day;(groups[r.sit]=groups[r.sit]||[]).push(r);n++}))});
+  const keys=Object.keys(groups).sort((a,b)=>{const ia=order.indexOf(a),ib=order.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib)});
+  let md="---\ntags:\n  - 영어회화100\n  - 문장장\nsentences: "+n+"\n---\n\n# 영어 문장장\n\n> 한국어를 보고 영어로 **소리 내어** 말한 뒤, 눌러서 확인하세요.\n";
+  keys.forEach(k=>{md+="\n## "+k+"\n";groups[k].forEach(r=>{
+    const c=S.chk[skey(r.en)], ko=r.ko||(c&&c.ko)||"", src="<small>Day "+r.day+" · "+escH(P[r.day]?P[r.day][0]:"")+"</small>";
+    if(c&&!c.ok){md+="\n> [!warning]- "+(ko||r.en)+"\n> ✗ "+markWrong(r.en,c.wrong,false)+"  \n> ✓ **"+escH(c.fixed)+"**  \n> 💬 "+escH(c.why)+"  \n> "+src+"\n";return}
+    md+=ko?"\n> [!question]- "+ko+"\n> **"+escH(r.en)+"**  \n> "+src+"\n"
+            :"\n- **"+escH(r.en)+"** <small>Day "+r.day+"</small>\n";})});
+  if(!n)md+="\n아직 적은 문장이 없어요.\n";
+  return md;
+}
+function notebookUri(){return newUri("영어 문장장",notebookMd())}
+// Question and answer patterns share a core ("I'm good at ~" / "Are you good at ~?")
+function coreOf(p){return String(p||"").toLowerCase().replace(/\?$/,"").replace(/^(are you|aren't you|do you|i'm|i)\s+/,"").trim()}
+function pairDays(d){const c=coreOf(P[d]&&P[d][0]);if(!c||c==="~")return [];const out=[];for(let n=1;n<=100;n++){if(n!==d&&P[n]&&coreOf(P[n][0])===c)out.push(n)}return out}
+// Links make the graph meaningful: each Day joins its chapter hub, its neighbours, and its review Days
+function links(s,i){
+  const out=["- 챕터: [["+CH[chapterOf(s.day)]+"]]"];
+  const nb=[];if(s.day>1)nb.push("이전 [["+noteName(s.day-1)+"]]");if(s.day<100)nb.push("다음 [["+noteName(s.day+1)+"]]");
+  out.push("- "+nb.join(" · "));
+  const pr=pairDays(s.day);if(pr.length)out.push("- 질문·대답 짝: "+pr.map(n=>"[["+noteName(n)+"]]").join(" "));
+  const sr=srDays(i);if(sr.length)out.push("- 이날 복습: "+sr.map(n=>"[["+noteName(n)+"]]").join(" "));
+  return out.join("\n");
+}
+// Prompt for Claude/Gemini: tag each sentence with shared hub links, reusing hub names already in use
+function hubsUsed(){const set=new Set();Object.values(S.ai||{}).forEach(t=>{(String(t).match(/\[\[[^\]]+\]\]/g)||[]).forEach(x=>set.add(x))});return [...set].sort()}
+function aiPrompt(i){
+  const s=slots[i], v=S.pat[s.day]||{}, p=P[s.day]||[v.e||"",v.k||""];
+  const lines=[S.ex[i],S.my[i],S.memo[i]].map(x=>String(x||"")).join("\n").split(/\r?\n/).map(l=>l.replace(/^([-*+]|\d+[.)])\s+/,"").trim()).filter(Boolean);
+  if(!lines.length)return "";
+  const used=hubsUsed();
+  return "영어 문장마다 옵시디언 링크를 붙여 줘. 오늘 패턴: "+p[0]+" ("+p[1]+")\n\n"+
+  "규칙\n- 한 줄에 한 문장, 형식: - 문장 [[청크 · ...]] [[시제 · ...]] [[뜻 · ...]] [[답 · ...]]\n"+
+  "- 청크: 문장 속 자주 쓰는 덩어리 표현 1~2개, 영어 소문자 (예: [[청크 · at home]])\n"+
+  "- 시제: 현재 / 현재진행 / 과거 / 미래 / 현재완료 / 조동사 중 하나 (예: [[시제 · 현재]])\n"+
+  "- 뜻: 문장이 하는 일을 짧은 한국어로 (예: [[뜻 · 위치 말하기]])\n"+
+  "- 답: 이 문장이 대답이 되는 가장 흔한 질문 하나, 영어 (예: [[답 · Where are you]]). 문장이 질문이면 생략\n"+
+  "- 링크 이름에는 ? # | ^ : / 같은 기호를 쓰지 마 (파일 이름이 되니까). 질문도 물음표 없이\n"+
+  (used.length?"- 아래 이미 쓰는 링크와 뜻이 같으면 꼭 그 이름을 그대로 다시 써: "+used.join(" ")+"\n":"")+
+  "- 설명 없이 결과 줄만 답해\n\n문장\n"+lines.join("\n");
+}
+function noteMd(i){
+  const s=slots[i], v=S.pat[s.day]||{};
+  const p=P[s.day]||[v.e||"",v.k||""], cn=chapterOf(s.day);
+  const q=x=>JSON.stringify(String(x||""));
+  return "---\nday: "+s.day+"\npattern: "+q(p[0])+"\nmeaning: "+q(p[1])+"\ndate: "+ymd(dateOf(i))+
+    "\nchapter: "+q(CH[cn])+"\nchapter_no: "+cn+"\nweek: "+s.week+"\nstatus: "+q(ST_KO[status(s)]||"진행 전")+
+    "\ntags:\n  - 영어회화100\n---\n\n# Day "+s.day+" · "+p[0]+"\n\n> "+p[1]+
+    "\n\n## 예시 문장\n"+toList(S.ex[i],1)+"\n\n## 내 문장\n"+toList(S.my[i],1)+"\n\n## 막힌 문장\n"+toList(S.memo[i],1)+"\n\n## 연결\n"+links(s,i)+"\n";
+}
+// A note holding a live table (Obsidian Bases) of every Day, grouped by chapter
+function indexMd(){
+  const folder=(S.obs.folder||"").trim().replace(/^\/+|\/+$/g,"");
+  return "# 영어회화 100일 · 챕터별 모아보기\n\n```base\nfilters:\n  and:\n    - file.hasTag(\"영어회화100\")\n"+
+    (folder?"    - file.inFolder("+JSON.stringify(folder)+")\n":"")+
+    "views:\n  - type: table\n    name: 챕터별\n    groupBy:\n      property: note.chapter\n      direction: ASC\n    order:\n      - file.name\n      - pattern\n      - meaning\n      - date\n      - status\n    sort:\n      - property: note.day\n        direction: ASC\n```\n";
+}
+function obsUri(i){
+  const o=S.obs||{}, folder=(o.folder||"").trim().replace(/^\/+|\/+$/g,"");
+  const file=(folder?folder+"/":"")+noteName(slots[i].day);
+  return newUri(file,noteMd(i));
+}
+function newUri(file,md,keep){
+  const o=S.obs||{};
+  return "obsidian://new?"+(o.vault?"vault="+encodeURIComponent(o.vault.trim())+"&":"")+"file="+encodeURIComponent(file)+"&content="+encodeURIComponent(md)+(keep?"":"&overwrite=true");
+}
+function updObs(i){const a=document.getElementById("obs-"+i);if(a)a.href=obsUri(+i)}
+// Copy the note too when sending, so it can be pasted if the app blocks obsidian:// links (the Claude app does)
+function legacyCopy(text){try{const t=document.createElement("textarea");t.value=text;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";document.body.appendChild(t);t.select();t.setSelectionRange(0,text.length);const ok=document.execCommand("copy");t.remove();return ok}catch(e){return false}}
+function clip(text){if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(text).catch(()=>{if(!legacyCopy(text))throw 0});return legacyCopy(text)?Promise.resolve():Promise.reject()}
+const IN_CLAUDE=!!(window.claude&&window.claude.use);
+function copyBackup(text,msgEl,name){
+  const say=t=>{if(msgEl)msgEl.textContent=t};
+  try{clip(text).then(()=>say("복사도 해 뒀어요. 옵시디언이 안 열리면 옵시디언에서 \""+name+"\" 이름으로 새 노트를 만들고 붙여넣으세요."),()=>say("옵시디언이 안 열리면 \"마크다운 복사\"를 눌러 붙여넣으세요."))}catch(e){say("옵시디언이 안 열리면 \"마크다운 복사\"를 눌러 붙여넣으세요.")}
+}
+function copyText(text,msgEl,fallbackTa){
+  const ok=()=>{if(msgEl)msgEl.textContent="복사했어요"+(msgEl.id.startsWith("aimsg")?" → 이제 Claude나 Gemini 앱에 붙여넣으세요":"")};
+  const fb=()=>{if(fallbackTa){fallbackTa.value=text;fallbackTa.hidden=false;fallbackTa.select()}if(msgEl)msgEl.textContent="길게 눌러 복사하세요"};
+  try{clip(text).then(ok,fb)}catch(e){fb()}
+}
+async function initRemote(){
+  try{
+    if(!window.claude||!window.claude.use){setSync("local");return}
+    const db=await window.claude.use("db"), u=await window.claude.use("user");
+    const uid=u?await u.id():null;
+    if(!db||!uid){setSync("local");return}
+    const ref=db.doc("data/users/"+uid+"/progress");
+    const snap=await ref.get();
+    remoteRef=ref;
+    if(snap.exists){
+      const d=snap.data(); let r=null; try{r=JSON.parse(d.state)}catch(e){}
+      if(r&&(r.updatedAt||0)>(S.updatedAt||0)){S=Object.assign(BLANK(),r);fixObs();showObs();writeLocal();startInput.value=S.start;render();renderAlarms()}
+      else if(r&&(S.updatedAt||0)>(r.updatedAt||0)){flush();return}
+      setSync("ok");
+    }else if(hasData(S)){if(!S.updatedAt)S.updatedAt=Date.now();flush()}
+    else setSync("ok");
+  }catch(e){setSync("local")}
+}
+function ymd(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}
+function parse(s){const [y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)}
+if(!S.start) S.start="2026-12-04";
+const startInput=document.getElementById("startDate"); startInput.value=S.start;
+const WD=["일","월","화","수","목","금","토"];
+function dateOf(i){const d=parse(S.start);d.setDate(d.getDate()+i);return d}
+function todayIdx(){const t=new Date();t.setHours(0,0,0,0);return Math.round((t-parse(S.start))/86400000)}
+
+const LESSON_CK=[
+ ["am","아침 2~3분 · 전날 복습","prevNote"],
+ ["m","오전 20~30분 · 구조 분석 + 예문 5개×5회 + 내 문장 2~3개",""],
+ ["a","오후 20~30분 · 듣고 쉐도잉(보고→덮고) + 녹음 비교",""],
+ ["n","자기 전 10분 · 한국어만 보고 영어로 말하기, 막힌 문장 표시",""],
+ ["sr","간격 복습 · 아래 Day 한국어→영어로 떠올리기","sr"],
+ ["min","바쁜 날 최소 15분만 했어요 (예문 5개 소리 내기 + 자기 전 떠올리기)","min"]
+];
+const REVIEW_CK=[
+ ["r1","이번 주 패턴을 섞어서 한국어→영어로 소리 내어 떠올리기",""],
+ ["r2","막힌 문장만 다시 쉐도잉 (메모 확인)",""],
+ ["r3","이번 주 문장으로 1분 혼잣말 녹음하고 들어보기",""],
+ ["sr","간격 복습 · 아래 Day도 함께","sr"]
+];
+function srDays(i){const out=[];[3,7,14].forEach(k=>{const d=lessonAt(i-k);if(d)out.push(d)});return out}
+function ck(i,k){return !!(S.checks[i]&&S.checks[i][k])}
+function status(s){
+  const i=s.idx;
+  if(s.type==="lesson"){
+    if(ck(i,"m")&&ck(i,"a")&&ck(i,"n"))return "done";
+    if(ck(i,"min"))return "min";
+    return "";
+  }
+  return (ck(i,"r1")&&ck(i,"r3"))?"done":"";
+}
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+function patHtml(p){return esc(p).replace(/(~\??|-ing\??)/g,"<mark>$1</mark>")}
+
+function card(s){
+  const i=s.idx, d=dateOf(i), st=status(s), ti=todayIdx();
+  const el=document.createElement("article");
+  el.className="day"+(s.type==="review"?" review":"")+(st?" "+st:"")+(i===ti?" is-today":"");
+  el.id="slot-"+i;
+  const stLabel=st==="done"?"완료":st==="min"?"최소":(i<ti?"미완료":"");
+  let html='<div class="head"><span class="date">'+ymd(d).slice(5).replace("-","/")+" ("+WD[d.getDay()]+")"+(i===ti?'<span class="tag">오늘</span>':"")+'</span>'+(stLabel?'<span class="state">'+stLabel+'</span>':"")+'</div>';
+  let list;
+  if(s.type==="lesson"){
+    const p=P[s.day];
+    html+='<div><span class="dnum">DAY '+s.day+'</span> <span class="chap">'+esc(CH[chapterOf(s.day)])+'</span></div>';
+    if(p){html+='<p class="pat">'+patHtml(p[0])+'</p><p class="mean">'+esc(p[1])+'</p>'}
+    else{
+      const v=S.pat[s.day]||{};
+      html+='<p class="pat">'+(v.e?patHtml(v.e):"Day "+s.day+" 패턴")+'</p>'+
+        '<div class="fill"><input id="pe-'+s.day+'" data-pe="'+s.day+'" placeholder="패턴 (책 보고 적기)" value="'+esc(v.e||"")+'"><input id="pk-'+s.day+'" data-pk="'+s.day+'" placeholder="뜻" value="'+esc(v.k||"")+'"></div>';
+    }
+    list=LESSON_CK;
+  }else{
+    html+='<div><span class="dnum">WEEK '+s.week+' 복습일</span></div><p class="pat">'+(s.idx===slots.length-1?"마지막 주 복습 + 100일 완주":"주간 복습")+'</p>';
+    html+='<ol class="wk-list">'+s.days.map(n=>'<li>Day '+n+' · '+esc(patOf(n))+'</li>').join("")+'</ol>';
+    list=REVIEW_CK;
+  }
+  const sr=srDays(i);
+  html+='<div class="checks">';
+  list.forEach(([k,label,extra])=>{
+    if(extra==="prevNote"){const pd=lessonAt(i-1)||lessonAt(i-2);if(!pd)return;label+=" (Day "+pd+")"}
+    if(extra==="sr"&&!sr.length)return;
+    const id="c-"+i+"-"+k;
+    html+='<label class="ck'+(extra==="sr"?" opt":"")+(extra==="min"?" minck":"")+'" for="'+id+'"><input type="checkbox" id="'+id+'" data-i="'+i+'" data-k="'+k+'"'+(ck(i,k)?" checked":"")+'><span>'+esc(label)+
+      (extra==="sr"?'<span class="chips">'+sr.map(n=>'<span class="chip">Day '+n+'</span>').join("")+'</span>':"")+'</span></label>';
+  });
+  html+='</div>';
+  if(s.type==="lesson"){
+    html+='<div class="notes"><div class="tabs" role="tablist">'+
+      '<button type="button" role="tab" class="tab" aria-selected="true" data-tab="ex" data-i="'+i+'">예시 문장'+(S.ex[i]?" ✎":"")+'</button>'+
+      '<button type="button" role="tab" class="tab" aria-selected="false" data-tab="my" data-i="'+i+'">내 문장'+(S.my[i]?" ✎":"")+'</button>'+
+      '</div>'+
+      '<textarea id="ex-'+i+'" data-ex="'+i+'" rows="4" aria-label="예시 문장" placeholder="한 줄에 영어 문장 하나씩 (쓰고 칸 밖을 누르면 아래에 보내기 버튼이 생겨요)&#10;I\'m at home.">'+esc(S.ex[i]||"")+'</textarea>'+
+      '<textarea id="my-'+i+'" data-my="'+i+'" rows="4" aria-label="내 문장" placeholder="내 상황 문장 2~3개, 한 줄에 하나씩&#10;I\'m at the cafe." hidden>'+esc(S.my[i]||"")+'</textarea>'+
+      '<div class="chk" id="chk-'+i+'" aria-live="polite">'+chkHtml(i)+'</div>'+
+      '</div>';
+  }
+  const m=S.memo[i]||"";
+  html+='<details class="memo"'+(m?" open":"")+'><summary>막힌 문장 메모'+(m?" ✎":"")+'</summary><textarea id="memo-'+i+'" data-memo="'+i+'" rows="2" placeholder="자기 전 떠올리기에서 막힌 문장을 적어 두세요">'+esc(m)+'</textarea></details>';
+  if(s.type==="lesson"){
+    html+='<span class="msg" id="cmsg-'+i+'" aria-live="polite"></span>';
+  }
+  el.innerHTML=html;
+  return el;
+}
+function patOf(n){const p=P[n];if(p)return p[0];const v=S.pat[n];return v&&v.e?v.e:"(책 확인)"}
+
+const list=document.getElementById("list");
+function render(){
+  list.innerHTML="";
+  const ti=todayIdx();
+  const weeks={};
+  slots.forEach(s=>{(weeks[s.week]=weeks[s.week]||[]).push(s)});
+  Object.keys(weeks).forEach(w=>{
+    const ss=weeks[w];
+    const first=dateOf(ss[0].idx), last=dateOf(ss[ss.length-1].idx);
+    const lessons=ss.filter(s=>s.type==="lesson").map(s=>s.day);
+    const isCur=ti>=ss[0].idx&&ti<=ss[ss.length-1].idx;
+    const before=ti<0&&w==="1";
+    const det=document.createElement("details");
+    det.className="week"; det.open=isCur||before;
+    const doneN=ss.filter(s=>status(s)).length;
+    det.innerHTML='<summary><h2>'+w+'주차 · Day '+lessons[0]+'–'+lessons[lessons.length-1]+'</h2><span>'+ymd(first).slice(5).replace("-","/")+'–'+ymd(last).slice(5).replace("-","/")+' · '+doneN+'/'+ss.length+'</span></summary>';
+    const box=document.createElement("div");box.className="days";
+    ss.forEach(s=>box.appendChild(card(s)));
+    det.appendChild(box);list.appendChild(det);
+  });
+  stats();
+}
+function stats(){
+  const ti=todayIdx();
+  const lessons=slots.filter(s=>s.type==="lesson");
+  const done=lessons.filter(s=>status(s)).length;
+  const full=lessons.filter(s=>status(s)==="done").length;
+  const due=Math.max(0,Math.min(slots.length,ti+1));
+  const missed=slots.slice(0,due).filter(s=>!status(s)).length;
+  let streak=0;
+  for(let i=Math.min(ti,slots.length-1);i>=0;i--){ if(status(slots[i]))streak++; else if(i===ti)continue; else break }
+  document.getElementById("barFill").style.width=(done/100*100)+"%";
+  const end=dateOf(slots.length-1);
+  document.getElementById("stats").innerHTML=
+    '<span>진행 <b>'+done+'</b>/100 Day</span><span>전체 루틴 <b>'+full+'</b>일</span><span>연속 <b>'+streak+'</b>일</span><span>밀린 날 <b>'+missed+'</b></span><span>끝나는 날 <b>'+ymd(end).slice(2).replace(/-/g,".")+'</b></span>';
+}
+function refreshCard(i){
+  const old=document.getElementById("slot-"+i);
+  const fresh=card(slots[i]);
+  old.replaceWith(fresh);
+  stats();
+  const wkDet=fresh.closest("details.week");
+  if(wkDet){const ss=slots.filter(s=>s.week===slots[i].week);const sp=wkDet.querySelector("summary span");sp.textContent=sp.textContent.replace(/\d+\/\d+$/,ss.filter(s=>status(s)).length+"/"+ss.length)}
+}
+list.addEventListener("change",e=>{
+  const t=e.target;
+  if(t.dataset.k){const i=+t.dataset.i;S.checks[i]=S.checks[i]||{};S.checks[i][t.dataset.k]=t.checked;save();refreshCard(i)}
+});
+list.addEventListener("input",e=>{
+  const t=e.target;
+  if(t.dataset.memo!==undefined){S.memo[t.dataset.memo]=t.value;save();updObs(t.dataset.memo)}
+  if(t.dataset.ex!==undefined){S.ex[t.dataset.ex]=t.value;save();updObs(t.dataset.ex)}
+  if(t.dataset.ai!==undefined){S.ai[t.dataset.ai]=t.value;save();updObs(t.dataset.ai)}
+  if(t.dataset.my!==undefined){S.my[t.dataset.my]=t.value;save();updObs(t.dataset.my)}
+  if(t.dataset.pe){const n=t.dataset.pe;S.pat[n]=S.pat[n]||{};S.pat[n].e=t.value;save()}
+  if(t.dataset.pk){const n=t.dataset.pk;S.pat[n]=S.pat[n]||{};S.pat[n].k=t.value;save()}
+});
+function markSent(a){const g=a.dataset.g;S.sent[a.dataset.send]=Date.now();save();setTimeout(()=>renderChk(g==="spot"?g:+g),400)}
+list.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk(+t.dataset.g)}});
+list.addEventListener("focusout",e=>{const t=e.target;const ci=t.dataset.ex!==undefined?t.dataset.ex:t.dataset.my!==undefined?t.dataset.my:null;if(ci!==null){renderChk(+ci);checkCard(+ci)}});
+list.addEventListener("focusout",e=>{if(e.target.dataset.pe){const n=+e.target.dataset.pe;const s=slots.find(x=>x.day===n&&x.type==="lesson");if(s)refreshCard(s.idx)}});
+
+list.addEventListener("click",e=>{
+  const tab=e.target.closest(".tab");
+  if(tab){
+    const i=tab.dataset.i, box=tab.closest(".notes");
+    box.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b===tab?"true":"false"));
+    document.getElementById("ex-"+i).hidden=tab.dataset.tab!=="ex";
+    document.getElementById("my-"+i).hidden=tab.dataset.tab!=="my";
+    return;
+  }
+  const ol=e.target.closest(".obs-link[id^='obs-']");
+  const sd=e.target.closest("[data-send]");
+  if(sd){markSent(sd);return}
+  const rc=e.target.closest("[data-recheck]");
+  if(rc){const g=rc.dataset.recheck;checkCard(g==="spot"?g:+g);return}
+  const nb=e.target.closest(".nb-link");
+  if(nb){nb.href=notebookUri();if(IN_CLAUDE)copyBackup(notebookMd(),document.getElementById("cmsg-"+nb.dataset.nb),"영어 문장장");return}
+  if(ol&&IN_CLAUDE){const i=+ol.id.slice(4);copyBackup(noteMd(i),document.getElementById("cmsg-"+i),noteName(slots[i].day));return}
+  const ap=e.target.closest("[data-aiprompt]");
+  if(ap){const i=+ap.dataset.aiprompt;const t=aiPrompt(i);const m=document.getElementById("aimsg-"+i);if(!t){m.textContent="먼저 예시 문장이나 내 문장을 적어 주세요.";return}copyText(t,m,null);return}
+  const cp=e.target.closest("[data-copy]");
+  if(cp){const i=+cp.dataset.copy;copyText(noteMd(i),document.getElementById("cmsg-"+i),null)}
+});
+const vaultIn=document.getElementById("obsVault"), folderIn=document.getElementById("obsFolder");
+function updIndex(){const f=(S.obs.folder||"").trim().replace(/^\/+|\/+$/g,"");document.getElementById("obsIndex").href=newUri((f?f+"/":"")+"00 챕터별 모아보기",indexMd())}
+document.getElementById("inClaudeWarn").hidden=!IN_CLAUDE;
+
+const gemIn=document.getElementById("gemKey");gemIn.value=gkey();
+gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})});
+// spot box
+const spotBox=document.getElementById("spotBox"),spotText=document.getElementById("spotText"),spotLoc=document.getElementById("spotLoc");
+function showSpot(){spotText.value=S.spotText;spotLoc.value=S.spotLoc;document.querySelectorAll(".srcb").forEach(b=>b.setAttribute("aria-pressed",b.dataset.src===S.spotSrc?"true":"false"));renderChk("spot")}
+spotText.addEventListener("input",()=>{S.spotText=spotText.value;save()});
+spotText.addEventListener("focusout",()=>{renderChk("spot");checkCard("spot")});
+spotLoc.addEventListener("input",()=>{S.spotLoc=spotLoc.value;save()});
+spotLoc.addEventListener("change",()=>renderChk("spot"));
+spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.spotSrc=b.dataset.src;save();showSpot();return}
+  const sd=e.target.closest("[data-send]");if(sd){markSent(sd);return}
+  const rc=e.target.closest("[data-recheck]");if(rc){checkCard("spot");return}});
+spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
+document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");save();showSpot()});
+document.getElementById("setupList").addEventListener("click",e=>{const a=e.target.closest("[data-setup]");if(a){S.setup[SETUP[+a.dataset.setup][1]]=Date.now();save();setTimeout(renderSetup,400)}});
+function showObs(){vaultIn.value=S.obs.vault||"";folderIn.value=S.obs.folder||"";renderSetup();showSpot()}
+showObs();
+function obsSettings(){S.obs={vault:vaultIn.value,folder:folderIn.value};save();renderSetup();renderChk("spot");slots.forEach(x=>{if(x.type==="lesson")renderChk(x.idx)});document.querySelectorAll(".obs-link[id^='obs-']").forEach(a=>updObs(a.id.slice(4)))}
+vaultIn.addEventListener("change",obsSettings); folderIn.addEventListener("change",obsSettings);
+(document.getElementById("copyAll")||document.createElement("i")).addEventListener("click",()=>{
+  const md=slots.filter(s=>s.type==="lesson"&&(S.ex[s.idx]||S.my[s.idx]||S.memo[s.idx])).map(s=>noteMd(s.idx)).join("\n---\n\n");
+  const m=document.getElementById("allMsg");
+  if(!md){m.textContent="아직 적은 문장이 없어요.";return}
+  copyText(md,m,document.getElementById("allText"));
+});
+startInput.addEventListener("change",()=>{if(startInput.value){S.start=startInput.value;save();render()}});
+document.getElementById("goToday").addEventListener("click",()=>{
+  let ti=todayIdx(); ti=Math.max(0,Math.min(ti,slots.length-1));
+  const el=document.getElementById("slot-"+ti); if(!el)return;
+  const det=el.closest("details"); if(det)det.open=true;
+  el.scrollIntoView({behavior:"smooth",block:"center"});
+});
+const msg=document.getElementById("backupMsg"), ta=document.getElementById("backupText");
+document.getElementById("copyBackup").addEventListener("click",()=>{
+  const code=btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  ta.value=code;
+  const ok=()=>msg.textContent="복사했어요. 메모장 등에 붙여 두세요.";
+  const fb=()=>{ta.select();msg.textContent="아래 코드를 길게 눌러 복사하세요."};
+  try{navigator.clipboard.writeText(code).then(ok,fb)}catch(e){fb()}
+});
+document.getElementById("restoreBackup").addEventListener("click",()=>{
+  try{const o=JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))));
+    if(!o||typeof o!=="object"||!o.checks)throw 0;
+    S=Object.assign(BLANK(),o);fixObs();showObs();save();startInput.value=S.start;render();renderAlarms();msg.textContent="복원했어요.";
+  }catch(e){msg.textContent="코드를 읽지 못했어요. 백업 코드 전체를 붙여넣었는지 확인해 주세요."}
+});
+// Daily reminders as repeating Google Calendar events
+const PAGE_URL="https://claude.ai/artifact/9QvxU2ELwneuSZyAeBN4LP";
+const ALARMS=[
+ ["am","오전","영어 오전 루틴 (20~30분)","아침 2~3분 전날 복습 + 오늘 Day 구조 분석, 예문 5개×5회, 내 문장 2~3개"],
+ ["pm","오후","영어 오후 루틴 (20~30분)","STEP2 대화 듣고 쉐도잉 (보고→덮고) + 녹음 비교"],
+ ["night","자기 전","영어 자기 전 10분","한국어만 보고 영어로 소리 내어 떠올리기 + 간격 복습 Day, 막힌 문장 메모"]
+];
+const p2=n=>String(n).padStart(2,"0");
+const stamp=d=>ymd(d).replace(/-/g,"")+"T"+p2(d.getHours())+p2(d.getMinutes())+"00";
+function gcal(title,time,details){
+  const [h,m]=time.split(":").map(Number);
+  const s=dateOf(0);s.setHours(h,m,0,0);
+  const e=new Date(s);e.setMinutes(e.getMinutes()+15);
+  const until=ymd(dateOf(slots.length-1)).replace(/-/g,"");
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE"+
+    "&text="+encodeURIComponent(title)+
+    "&dates="+stamp(s)+"/"+stamp(e)+"&ctz=Asia/Seoul"+
+    "&recur="+encodeURIComponent("RRULE:FREQ=DAILY;UNTIL="+until)+
+    "&details="+encodeURIComponent(details+"\n체크하기: "+PAGE_URL);
+}
+const alarmsEl=document.getElementById("alarms");
+function renderAlarms(){
+  alarmsEl.innerHTML="";
+  ALARMS.forEach(([k,label,title,details])=>{
+    const row=document.createElement("div");row.className="alarm";
+    row.innerHTML='<label for="t-'+k+'">'+label+'</label><input type="time" id="t-'+k+'" value="'+esc(S.alarm[k])+'"><a target="_blank" rel="noopener" href="'+esc(gcal(title,S.alarm[k],details))+'">캘린더에 추가</a>';
+    row.querySelector("input").addEventListener("change",ev=>{if(ev.target.value){S.alarm[k]=ev.target.value;save();row.querySelector("a").href=gcal(title,S.alarm[k],details)}});
+    alarmsEl.appendChild(row);
+  });
+}
+startInput.addEventListener("change",renderAlarms);
+render();
+renderAlarms();
+initRemote();
+})();
+</script>
+
+</body>
+</html>
