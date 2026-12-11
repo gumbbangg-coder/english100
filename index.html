@@ -101,7 +101,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--green);font-weight:700}
 .warn{font-size:.82rem;margin:6px 0;padding:8px 10px;border-left:3px solid var(--review);background:color-mix(in srgb,var(--review) 10%,transparent);border-radius:4px}
 .chk{margin-top:6px;display:grid;gap:6px}.ci{font-size:.85rem;padding:6px 8px;border-radius:6px;border:1px solid var(--line,#ccc)}.ci.ok{opacity:.85}.ci.ng{border-color:#e5484d}.note.bad{color:#e5484d}.ci .bad{color:#e5484d;text-decoration:underline}.ci .why{margin:2px 0}.ci small{opacity:.7}
-.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
+.crow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:4px}.koin{flex:1 1 100%;font:inherit;font-size:.85rem;padding:5px 8px;margin-top:4px;border:1px solid var(--line,#ccc);border-radius:6px;background:transparent;color:inherit}button.sent{border:0;background:none;padding:0;cursor:pointer}.info{display:flex;flex-wrap:wrap;gap:4px 12px;margin:6px 0 2px;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,currentColor 7%,transparent);font-size:.85rem}.crow select{font:inherit;font-size:.8rem;padding:3px}.sent{font-size:.8rem;color:#2f9e5b;font-weight:700}.sent.off{color:inherit;opacity:.5}.setup{display:grid;gap:10px;margin:6px 0}.sfold{font-weight:700;font-size:.85rem;margin-bottom:2px}.sgrp .crow{margin-left:14px}.srcb[aria-pressed="true"]{outline:2px solid currentColor;font-weight:700}
 .obs-link.sub{background:transparent;color:inherit;border:1px solid currentColor;opacity:.75}
 .obs{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .obs-link{font-size:.8rem;padding:6px 10px;border-radius:6px;background:var(--review);color:var(--paper);text-decoration:none}
@@ -323,59 +323,75 @@ function chkHtml(i){
   const ctx=ctxOf(i),key=!!gkey();let h="";
   list.forEach(r=>{const k=skey(r.en),c=resOf(r.en),sent=S.sent[k];c.ko=S.ko[k]!=null&&S.ko[k]!==""?S.ko[k]:(r.ko||c.ko||"");
     const sel='<select data-intent="'+escH(k)+'" data-g="'+i+'" aria-label="의도">'+INTENTS.map(x=>'<option'+(x===c.intent?" selected":"")+'>'+x+'</option>').join("")+'</select>';
-    if(!c.ok){h+='<div class="ci ng"><div>✗ '+markWrong(r.en,c.wrong,true)+'</div><div>→ <b>'+escH(c.fixed||"")+'</b></div><div class="why">'+escH(c.why||"")+'</div><small>메모장에서 고치면 다시 검사해요. 틀린 문장은 보내지 않아요.</small></div>';return}
+    if(!c.ok){h+='<div class="ci ng"><div>✗ '+markWrong(r.en,c.wrong,true)+'</div><div>→ <b>'+escH(c.fixed||"")+'</b></div><div class="why">'+escH(c.why||"")+'</div>'+
+      '<div class="info"><span>뜻: '+escH(c.ko||"")+'</span><span>의도: '+escH(c.intent||"")+'</span><small>고친 문장 기준</small></div>'+
+      '<small>메모장에서 고치면 다시 검사해요. 틀린 문장은 보내지 않아요.</small></div>';return}
     h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b></div>'+
       (sent?'<small>'+escH(c.ko)+'</small>':'<input class="koin" data-ko="'+escH(k)+'" value="'+escH(c.ko)+'" placeholder="'+(key?"뜻 (검사하면 자동)":"뜻 (한국어로 적기)")+'" aria-label="뜻">')+
       '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
       (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>':'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
   });
-  if(chkBusy[i])h+='<p class="note">검사 중… (보통 5~15초)</p>';
+  if(chkNote[i])h+='<p class="note">'+escH(chkNote[i])+'</p>';
+  else if(chkBusy[i])h+='<p class="note">검사 중… (보통 5~15초)</p>';
   else if(chkErr[i])h+='<p class="note bad">검사 실패: '+escH(chkErr[i])+'</p>';
   if(key&&!chkBusy[i]&&list.some(r=>!S.chk[skey(r.en)]))h+='<button type="button" data-recheck="'+i+'">검사하기</button>';
   return h;
 }
 function renderChk(i){const el=document.getElementById("chk-"+i);if(el)el.innerHTML=chkHtml(i)}
-async function checkCard(i){
-  const key=gkey();if(!key||chkBusy[i])return;
+// Checks run one at a time (fewer "busy" errors), retry with growing waits, switch models,
+// and if Google is still busy, try again by themselves later instead of showing an error.
+let chkQueue=Promise.resolve(),chkAuto={},chkNote={};
+function checkCard(i){const key=gkey();if(!key||chkBusy[i])return;
+  if(!cardSentences(i).some(r=>!S.chk[skey(r.en)])){renderChk(i);return}
+  chkBusy[i]=true;chkErr[i]="";chkNote[i]="";renderChk(i);
+  chkQueue=chkQueue.then(()=>runCheck(i,key)).catch(()=>{});}
+async function runCheck(i,key){
   const todo=cardSentences(i).filter(r=>!S.chk[skey(r.en)]);
-  if(!todo.length){renderChk(i);return}
-  chkBusy[i]=true;renderChk(i);
+  if(!todo.length){chkBusy[i]=false;renderChk(i);return}
   const prompt="You are an English speaking coach for a Korean beginner. For each English sentence below, return a JSON array (same order) of objects: "+
-    "{\"en\": original sentence, \"ko\": natural Korean meaning of the corrected sentence (casual 반말, short), \"ok\": true if the sentence is grammatical and natural, "+
+    "{\"en\": original sentence, \"ok\": true if the sentence is grammatical and natural, "+
     "\"wrong\": array of exact substrings copied from the original that are wrong (empty if ok; if a word is missing, give the word before the gap), "+
     "\"fixed\": corrected sentence (same as original if ok), \"why\": 1-2 short sentences in Korean explaining the mistake simply (empty if ok), "+
-    "\"intent\": one of ["+INTENTS.join(", ")+"], \"chunks\": 1-2 reusable chunks from the corrected sentence (phrasal verbs, collocations, fixed patterns) in base form, lowercase, e.g. \"be at home\", \"look forward to\"; never single words or grammar terms}. "+
+    "\"ko\": natural Korean meaning of the FIXED sentence (casual 반말, short), \"intent\": intent of the FIXED sentence, one of ["+INTENTS.join(", ")+"], "+
+    "\"chunks\": 1-2 reusable chunks from the FIXED sentence (phrasal verbs, collocations, fixed patterns) in base form, lowercase, e.g. \"be at home\", \"look forward to\"; never single words or grammar terms}. "+
     "Only flag real errors, not style. Sentences:\n"+todo.map(r=>r.en).join("\n");
-  const msg=document.getElementById("chk-"+i);
-  const t0=Date.now();
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
   async function call(model,fast){
-    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),40000);
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),30000);
     const gc={responseMimeType:"application/json",temperature:0.2};if(fast)gc.thinkingConfig={thinkingBudget:0};
     try{return await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","x-goog-api-key":key},
       body:JSON.stringify({contents:[{parts:[{text:prompt}]}],generationConfig:gc})})}finally{clearTimeout(tm)}
   }
+  const busy=st=>st===503||st===500||st===502||st===504||st===0;
+  let res=null,last=0,hard="";
   try{
-    let res=null;const wait=ms=>new Promise(r=>setTimeout(r,ms));
-    // busy (503/500) -> retry, then fall back to another model; quota (429) -> next model
-    outer: for(const model of ["gemini-2.5-flash","gemini-flash-latest","gemini-2.5-flash-lite","gemini-flash-lite-latest"]){
-      for(let t=0;t<2;t++){
-        res=await call(model,true);
-        if(res.status===400){const tx=await res.clone().text();if(/think/i.test(tx))res=await call(model,false)}
-        if(res.ok)break outer;
-        if(res.status===503||res.status===500){chkErr[i]="";const el=document.getElementById("chk-"+i);if(el&&t===0)el.insertAdjacentHTML("beforeend",'<p class="note">Google 서버가 붐벼서 다시 시도하는 중…</p>');await wait(2500*(t+1));continue}
+    outer: for(const model of ["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-flash-latest","gemini-flash-lite-latest"]){
+      for(let t=0;t<3;t++){
+        try{res=await call(model,true);
+          if(res.status===400){const tx=await res.clone().text();if(/think/i.test(tx))res=await call(model,false)}
+          last=res.status;}
+        catch(e){res=null;last=0;if(e.message==="Failed to fetch"&&!navigator.onLine){hard="인터넷 연결이 없어요";break outer}}
+        if(res&&res.ok){
+          try{const data=await res.json();const txt=data.candidates[0].content.parts.map(p=>p.text||"").join("");
+            const arr=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim());if(!Array.isArray(arr))throw 0;
+            todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
+            save();chkBusy[i]=false;chkAuto[i]=0;chkNote[i]="";renderChk(i);return;
+          }catch(e){last=0;await wait(1000);continue}   // odd answer: just ask again
+        }
+        if(res&&(res.status===400||res.status===403)){let d="";try{d=(await res.json()).error.message}catch(e){}if(/key/i.test(d)){hard="API 키가 맞지 않아요";break outer}}
+        if(res&&res.status===404)continue outer;
+        if(res&&res.status===429)continue outer;      // this model's free quota is used up: try the next one
+        if(busy(last)){chkNote[i]="Google 서버가 붐벼서 다시 시도하는 중…";renderChk(i);await wait([1500,4000,8000][t]+Math.random()*1000);continue}
         break;
       }
-      if(![404,429,500,503].includes(res.status))break;
     }
-    if(!res.ok){let d="";try{d=(await res.json()).error.message}catch(e){}
-      throw new Error(res.status===503||res.status===500?"Google 서버가 붐벼요. 잠시 후 \"검사하기\"를 다시 눌러 주세요":res.status===429?"오늘 무료 사용량을 다 썼어요. 내일 다시 하거나 잠시 후 다시 해 주세요":(res.status===400||res.status===403)&&/key/i.test(d)?"API 키가 맞지 않아요":"오류 "+res.status+(d?": "+d.slice(0,120):""))}
-    const data=await res.json();
-    const txt=data.candidates[0].content.parts.map(p=>p.text||"").join("");
-    const arr=JSON.parse(txt.replace(/^```(json)?|```$/g,"").trim());
-    todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
-    save();
-    chkBusy[i]=false;chkErr[i]="";renderChk(i);
-  }catch(e){chkBusy[i]=false;chkErr[i]=e.name==="AbortError"?"응답이 40초 넘게 없어요. 인터넷 연결을 확인하고 다시 눌러 주세요":e.message==="Failed to fetch"?"Gemini에 연결하지 못했어요 (인터넷 또는 파일로 연 페이지 제한)":(e.message||"연결 오류");renderChk(i)}
+  }catch(e){}
+  chkBusy[i]=false;
+  if(hard){chkErr[i]=hard;chkNote[i]="";renderChk(i);return}
+  // still failing: try again by itself later (30s, then 90s), only then show an error
+  const n=chkAuto[i]||0;
+  if(n<2){chkAuto[i]=n+1;const sec=n?90:30;chkNote[i]="Google 서버가 붐벼요. "+sec+"초 뒤 자동으로 다시 검사해요";renderChk(i);setTimeout(()=>checkCard(i),sec*1000);return}
+  chkAuto[i]=0;chkNote[i]="";chkErr[i]=last===429?"오늘 무료 사용량을 다 썼어요. 내일 다시 검사돼요":"지금은 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";renderChk(i);
 }
 // Vault setup: one obsidian://new per note (a link cannot create several files or .base files, so views are ```base blocks inside notes)
 function baseBlock(filters,view){return "```base\nfilters:\n  and:\n"+filters.map(f=>"    - "+f+"\n").join("")+"views:\n"+view+"```\n"}
@@ -726,6 +742,7 @@ spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.s
 spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
 document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");save();showSpot()});
 document.getElementById("setupList").addEventListener("click",e=>{const a=e.target.closest("[data-setup]");if(a){S.setup[SETUP[+a.dataset.setup][1]]=Date.now();save();setTimeout(renderSetup,400)}});
+setTimeout(()=>{if(!gkey())return;checkCard("spot");slots.forEach(x=>{if(x.type==="lesson"&&cardSentences(x.idx).some(r=>!S.chk[skey(r.en)]))checkCard(x.idx)})},800);
 function showObs(){vaultIn.value=S.obs.vault||"";folderIn.value=S.obs.folder||"";renderSetup();showSpot()}
 showObs();
 function obsSettings(){S.obs={vault:vaultIn.value,folder:folderIn.value};save();renderSetup();renderChk("spot");slots.forEach(x=>{if(x.type==="lesson")renderChk(x.idx)});document.querySelectorAll(".obs-link[id^='obs-']").forEach(a=>updObs(a.id.slice(4)))}
