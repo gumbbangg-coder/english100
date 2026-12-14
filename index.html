@@ -230,7 +230,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog","sentKo"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -350,6 +350,8 @@ function sentenceMd(en,r,ctx){
     "표현: "+(r.chunks.length?r.chunks.map(c=>"[["+noteFile(c)+"]]").join(" "):"")+
     "\n\n## 바꿔 말하기\n- \n\n## 카드\n"+(ko||"(뜻)")+" :: "+en+"\n\n#flashcards\n";
 }
+function needFill(k,ko,sent){if(!ko)return false;const p=S.sentKo[k];if(p!==undefined)return p!==ko;return Date.now()-sent<7*864e5}
+function fillUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),false)}
 function sendUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true)}
 function chkHtml(i){
   const list=cardSentences(i);if(!list.length)return "";
@@ -362,7 +364,7 @@ function chkHtml(i){
     h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b></div>'+
       (sent?'<small>'+escH(c.ko)+'</small>':'<input class="koin" data-ko="'+escH(k)+'" value="'+escH(c.ko)+'" placeholder="'+(key?"뜻 (검사하면 자동)":"뜻 (한국어로 적기)")+'" aria-label="뜻">')+
       '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
-      (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>':'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
+      (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>'+(needFill(k,c.ko,sent)?'<a class="obs-link send fill" data-fill="'+escH(k)+'" data-g="'+i+'" href="'+escH(fillUri(r.en,c,ctx))+'">뜻 넣기</a>':''):'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
   });
   if(!key)h+='<p class="warn">이 주소(페이지)에는 AI 키가 없어서 뜻·의도·문법 검사가 꺼져 있어요. 키는 페이지 주소마다 따로 저장돼요. <button type="button" data-gokeys>키 넣기</button></p>';
   if(chkNote[i])h+='<p class="note">'+escH(chkNote[i])+'</p>';
@@ -752,7 +754,9 @@ list.addEventListener("input",e=>{
 });
 function findEn(g,k){const r=cardSentences(g==="spot"?g:+g).find(x=>skey(x.en)===k);return r}
 function markSent(a){const g=a.dataset.g,k=a.dataset.send,gi=g==="spot"?g:+g,r=findEn(g,k);
-  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi))}S.sent[a.dataset.send]=Date.now();save();setTimeout(()=>renderChk(g==="spot"?g:+g),400)}
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko}S.sent[a.dataset.send]=Date.now();save();setTimeout(()=>renderChk(g==="spot"?g:+g),400)}
+function markFill(a){const g=a.dataset.g,k=a.dataset.fill,gi=g==="spot"?g:+g,r=findEn(g,k);
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko;save()}setTimeout(()=>renderChk(gi),400)}
 function unSend(b){if(!confirmSoft(b))return;delete S.sent[b.dataset.unsend];save();renderChk(b.dataset.g==="spot"?"spot":+b.dataset.g)}
 function confirmSoft(b){if(b.dataset.armed)return true;b.dataset.armed="1";b.textContent="옵시디언에서 지운 뒤 한 번 더 누르세요";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="✓ 보냄 · 다시 보내기"}},4000);return false}
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ko!==undefined){S.ko[t.dataset.ko]=t.value;save()}});
@@ -772,6 +776,7 @@ list.addEventListener("click",e=>{
   const ol=e.target.closest(".obs-link[id^='obs-']");
   const sd=e.target.closest("[data-send]");
   if(sd){markSent(sd);return}
+  const fl=e.target.closest("[data-fill]");if(fl){markFill(fl);return}
   const us=e.target.closest("[data-unsend]");
   if(us){unSend(us);return}
   const tg=e.target.closest("[data-tag]");
@@ -817,6 +822,7 @@ spotLoc.addEventListener("input",()=>{S.spotLoc=spotLoc.value;save()});
 spotLoc.addEventListener("change",()=>renderChk("spot"));
 spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.spotSrc=b.dataset.src;save();showSpot();return}
   const sd=e.target.closest("[data-send]");if(sd){markSent(sd);return}
+  const fl=e.target.closest("[data-fill]");if(fl){markFill(fl);return}
   const us=e.target.closest("[data-unsend]");if(us){unSend(us);return}
   const rc=e.target.closest("[data-recheck]");if(rc){checkCard("spot");return}});
 spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
