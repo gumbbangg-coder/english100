@@ -364,6 +364,7 @@ function chkHtml(i){
       '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
       (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>':'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
   });
+  if(!key)h+='<p class="warn">이 주소(페이지)에는 AI 키가 없어서 뜻·의도·문법 검사가 꺼져 있어요. 키는 페이지 주소마다 따로 저장돼요. <button type="button" data-gokeys>키 넣기</button></p>';
   if(chkNote[i])h+='<p class="note">'+escH(chkNote[i])+'</p>';
   else if(chkBusy[i])h+='<p class="note">검사 중… (보통 5~15초)</p>';
   else if(chkErr[i])h+='<p class="note bad">검사 실패: '+escH(chkErr[i])+'</p>';
@@ -804,6 +805,7 @@ document.getElementById("claudeTest").addEventListener("click",async()=>{const m
   if(!ckey()){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";
   const r=await claudeAsk("Reply with just: OK",10);m.textContent=r.text!=null?"✓ 연결됐어요 ("+r.model+")":"✗ "+r.err});
 aiSel.addEventListener("change",()=>{try{localStorage.setItem(AM,aiSel.value)}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
+document.addEventListener("click",e=>{if(e.target.closest("[data-gokeys]"))document.getElementById("aiKeys").click()});
 document.getElementById("aiKeys").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;b.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>(aiSel.value==="claude"?claudeIn:gemIn).focus(),400)});
 gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})});
 // spot box
