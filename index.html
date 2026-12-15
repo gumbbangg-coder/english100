@@ -32,15 +32,17 @@ body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:1
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--paper)}
 .wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:12px max(16px,env(safe-area-inset-left,0px)) 12px}
-h1{font-family:var(--f-display);font-size:1.35rem;margin:0;text-wrap:balance}
+h1{font-family:var(--f-display);font-size:clamp(.95rem,4.6vw,1.35rem);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.ttl{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ttl .sync{flex:none;font-size:.68rem;padding:2px 7px;border:1px solid var(--line);border-radius:10px;white-space:nowrap}
+.dates{display:flex;align-items:center;gap:6px;flex:1 1 100%}.dates label{white-space:nowrap}.dates #goToday{margin-left:auto;padding:6px 12px;white-space:nowrap}.endd{font-size:.8rem;color:var(--muted);white-space:nowrap}.endd b{color:var(--ink)}
 .sub{color:var(--muted);font-size:.82rem;margin:2px 0 10px}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
 .bar>i{display:block;height:100%;background:var(--green);width:0;transition:width .3s}
-.stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:.82rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
+.stats{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.82rem;color:var(--muted);margin-top:6px;font-variant-numeric:tabular-nums}
 .stats b{color:var(--ink)}
 .controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
 .controls label{font-size:.82rem;color:var(--muted);display:flex;gap:6px;align-items:center}
-input[type=date]{font:inherit;font-size:.85rem;padding:4px 6px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
+input[type=date]{font:inherit;font-size:.8rem;padding:4px 4px 4px 6px;width:8.9em;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 button{font:inherit;font-size:.82rem;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
 button.primary{background:var(--ink);color:var(--paper);border-color:var(--ink)}
 button:focus-visible,input:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--today);outline-offset:2px}
@@ -118,16 +120,13 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 
 <div class="wrap">
   <header class="top">
-    <h1>가브리엘의 왕초보 영어회화 · 100일 체크</h1>
-    <p class="sub">하루 1패턴, 6일 학습 + 7일째 주간 복습. 하루 약 60분, 바쁜 날은 최소 15분.</p>
+    <div class="ttl"><h1>가브리엘 왕초보 영어회화 · 100일</h1><span class="sync" id="sync" title="기록이 저장되는 곳">기기 저장</span></div>
     <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
     <div class="stats" id="stats"></div>
     <div class="controls">
-      <label for="startDate">시작일 <input type="date" id="startDate"></label>
-      <button class="primary" id="goToday" type="button">오늘로 이동</button>
+      <div class="dates"><label for="startDate">시작일 <input type="date" id="startDate"></label><span class="endd" id="endDate"></span><button class="primary" id="goToday" type="button">오늘로 이동</button></div>
       <label class="aisel" for="aiMode">검사 AI <select id="aiMode"><option value="gemini">Gemini → 안 되면 Groq (추천)</option><option value="groq">Groq만</option><option value="auto">Gemini → 안 되면 Claude</option><option value="claude">Claude만 (유료)</option></select></label>
       <button type="button" id="aiKeys">키 설정</button>
-      <span class="sync" id="sync">저장 확인 중…</span>
     </div>
   </header>
 
@@ -245,7 +244,7 @@ let remoteRef=null,writing=false,again=false,timer=null;
 const syncEl=()=>document.getElementById("sync");
 function setSync(k){const el=syncEl();if(!el)return;
   el.className="sync"+(k==="ok"?" ok":"");
-  el.textContent=k==="ok"?"✓ 계정에 자동 저장됨":k==="saving"?"저장 중…":k==="err"?"계정 저장 실패, 이 기기에는 저장됨":"이 기기에만 저장됨";}
+  el.textContent=k==="ok"?"✓ 계정 저장":k==="saving"?"저장 중…":"기기 저장";el.title=k==="ok"?"계정에 자동 저장됨":k==="err"?"계정 저장 실패, 이 기기에는 저장됨":"이 휴대폰(브라우저)에만 저장돼요. 백업은 아래 기록 백업에서";}
 function queueRemote(){if(!remoteRef)return;setSync("saving");clearTimeout(timer);timer=setTimeout(flush,700)}
 async function flush(){
   if(writing){again=true;return}
@@ -791,7 +790,8 @@ function stats(){
   document.getElementById("barFill").style.width=(done/100*100)+"%";
   const end=dateOf(slots.length-1);
   document.getElementById("stats").innerHTML=
-    '<span>진행 <b>'+done+'</b>/100 Day</span><span>전체 루틴 <b>'+full+'</b>일</span><span>연속 <b>'+streak+'</b>일</span><span>밀린 날 <b>'+missed+'</b></span><span>끝나는 날 <b>'+ymd(end).slice(2).replace(/-/g,".")+'</b></span>';
+    '<span>진행 <b>'+done+'</b>/100 Day</span><span>전체 루틴 <b>'+full+'</b>일</span><span>연속 <b>'+streak+'</b>일</span><span>밀린 날 <b>'+missed+'</b></span>';
+  document.getElementById("endDate").innerHTML='끝 <b>'+ymd(end).slice(2).replace(/-/g,".")+'</b>';
 }
 function refreshCard(i){
   const old=document.getElementById("slot-"+i);
