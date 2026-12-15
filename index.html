@@ -79,6 +79,8 @@ details.box[open]>summary::after{content:"접기"}
 .pat{font-size:1.2rem;font-weight:700;line-height:1.3;margin:0}
 .pat mark{background:linear-gradient(transparent 55%,var(--marker) 55%);color:inherit;padding:0 2px}
 .mean{color:var(--muted);font-size:.85rem;margin:0}
+.meanrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.meanrow .mean{flex:0 1 auto}
+.pron{flex:1 1 7em;min-width:6em;font:inherit;font-size:.85rem;padding:3px 8px;border:1px dashed var(--line);border-radius:6px;background:transparent;color:var(--ink)}.pron:not(:placeholder-shown){border-style:solid;color:var(--accent,var(--ink));font-weight:600}
 .chap{font-size:.72rem;color:var(--muted)}
 .wk-list{font-size:.85rem;margin:0;padding-left:1.1rem}
 .checks{display:grid;gap:4px;margin-top:2px}
@@ -233,7 +235,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog","sentKo"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog","sentKo","pron"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -709,11 +711,12 @@ function card(s){
   if(s.type==="lesson"){
     const p=P[s.day];
     html+='<div><span class="dnum">DAY '+s.day+'</span> <span class="chap">'+esc(CH[chapterOf(s.day)])+'</span></div>';
-    if(p){html+='<p class="pat">'+patHtml(p[0])+'</p><p class="mean">'+esc(p[1])+'</p>'}
+    const pron='<input class="pron" data-pron="'+s.day+'" value="'+esc(S.pron[s.day]||"")+'" placeholder="발음 적기" aria-label="발음 (한글)" autocomplete="off">';
+    if(p){html+='<p class="pat">'+patHtml(p[0])+'</p><div class="meanrow"><p class="mean">'+esc(p[1])+'</p>'+pron+'</div>'}
     else{
       const v=S.pat[s.day]||{};
       html+='<p class="pat">'+(v.e?patHtml(v.e):"Day "+s.day+" 패턴")+'</p>'+
-        '<div class="fill"><input id="pe-'+s.day+'" data-pe="'+s.day+'" placeholder="패턴 (책 보고 적기)" value="'+esc(v.e||"")+'"><input id="pk-'+s.day+'" data-pk="'+s.day+'" placeholder="뜻" value="'+esc(v.k||"")+'"></div>';
+        '<div class="fill"><input id="pe-'+s.day+'" data-pe="'+s.day+'" placeholder="패턴 (책 보고 적기)" value="'+esc(v.e||"")+'"><input id="pk-'+s.day+'" data-pk="'+s.day+'" placeholder="뜻" value="'+esc(v.k||"")+'"></div><div class="meanrow">'+pron+'</div>';
     }
     list=LESSON_CK;
   }else{
@@ -822,7 +825,8 @@ function markFill(a){const g=a.dataset.g,k=a.dataset.fill,gi=g==="spot"?g:+g,r=f
   if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko;save()}setTimeout(()=>renderChk(gi),400)}
 function unSend(b){if(!confirmSoft(b))return;delete S.sent[b.dataset.unsend];save();renderChk(b.dataset.g==="spot"?"spot":+b.dataset.g)}
 function confirmSoft(b){if(b.dataset.armed)return true;b.dataset.armed="1";b.textContent="옵시디언에서 지운 뒤 한 번 더 누르세요";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="✓ 보냄 · 다시 보내기"}},4000);return false}
-document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ko!==undefined){S.ko[t.dataset.ko]=t.value;save()}});
+document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ko!==undefined){S.ko[t.dataset.ko]=t.value;save()}
+  if(t.dataset&&t.dataset.pron!==undefined){S.pron[t.dataset.pron]=t.value;save()}});
 list.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk(+t.dataset.g)}});
 list.addEventListener("focusout",e=>{const t=e.target;const ci=t.dataset.ex!==undefined?t.dataset.ex:t.dataset.my!==undefined?t.dataset.my:null;if(ci!==null){renderChk(+ci);checkCard(+ci)}});
 list.addEventListener("focusout",e=>{if(e.target.dataset.pe){const n=+e.target.dataset.pe;const s=slots.find(x=>x.day===n&&x.type==="lesson");if(s)refreshCard(s.idx)}});
