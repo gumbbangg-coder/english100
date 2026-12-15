@@ -125,7 +125,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
     <div class="controls">
       <label for="startDate">시작일 <input type="date" id="startDate"></label>
       <button class="primary" id="goToday" type="button">오늘로 이동</button>
-      <label class="aisel" for="aiMode">검사 AI <select id="aiMode"><option value="claude">Claude만 (추천)</option><option value="auto">Gemini → 안 되면 Claude</option><option value="gemini">Gemini만</option></select></label>
+      <label class="aisel" for="aiMode">검사 AI <select id="aiMode"><option value="gemini">Gemini → 안 되면 Groq (추천)</option><option value="groq">Groq만</option><option value="auto">Gemini → 안 되면 Claude</option><option value="claude">Claude만 (유료)</option></select></label>
       <button type="button" id="aiKeys">키 설정</button>
       <span class="sync" id="sync">저장 확인 중…</span>
     </div>
@@ -163,6 +163,9 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
       </div>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
       <div class="row"><button type="button" id="gemTest">Gemini 연결 확인</button><span class="msg" id="gemMsg" aria-live="polite"></span></div>
+      <label class="fld" for="groqKey">Groq API 키 (무료 예비, Gemini가 안 될 때) <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
+      <div class="row"><button type="button" id="groqTest">Groq 연결 확인</button><span class="msg" id="groqMsg" aria-live="polite"></span></div>
+      <p class="note">Groq 키 받는 곳 (무료, 카드 필요 없음): console.groq.com → Google로 로그인 → <b>API Keys → Create API Key</b> → gsk_로 시작하는 키를 복사해서 위 칸에 붙여넣기.</p>
       <label class="fld" for="claudeKey">Claude API 키 (유료) <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <div class="row"><button type="button" id="claudeTest">Claude 연결 확인</button><span class="msg" id="claudeMsg" aria-live="polite"></span></div>
       <p class="note">Claude 키 받는 곳: console.anthropic.com → 로그인 → 결제 수단·크레딧 충전 → <b>API Keys → Create Key</b>. 가벼운 모델(Haiku)을 써서 문장 하나에 1원도 안 돼요. 키를 넣으면 검사 AI가 자동으로 "Claude만"으로 바뀌어요.</p>
@@ -315,9 +318,39 @@ async function claudeAsk(text,maxTok){
   }
   return {err:lastErr||"Claude 검사가 안 돼요"};
 }
-function useGemini(){return aiMode()!=="claude"&&!!gkey()}
-function useClaude(){return aiMode()!=="gemini"&&!!ckey()}
-function anyAI(){return useGemini()||useClaude()}
+const QK="groq_key_v1",GSKIP="gemini_skip_v1";
+const GROQ_MODELS=["openai/gpt-oss-120b","openai/gpt-oss-20b","qwen/qwen3-32b","llama-3.3-70b-versatile"];
+function qkey(){try{return localStorage.getItem(QK)||""}catch(e){return ""}}
+function useGemini(){const m=aiMode();return m!=="claude"&&m!=="groq"&&!!gkey()}
+function useClaude(){const m=aiMode();return m!=="gemini"&&m!=="groq"&&!!ckey()}
+function useGroq(){return aiMode()!=="claude"&&!!qkey()}
+function anyAI(){return useGemini()||useClaude()||useGroq()}
+// Gemini's free daily quota is used up: skip it until it resets (17:00 KST = 08:00 UTC) while Groq can stand in
+function gemSkipped(){let t=0;try{t=+localStorage.getItem(GSKIP)||0}catch(e){}return useGroq()&&Date.now()<t}
+function skipGeminiToday(){const d=new Date();d.setUTCHours(8,0,0,0);if(d<=new Date())d.setUTCDate(d.getUTCDate()+1);try{localStorage.setItem(GSKIP,String(+d))}catch(e){}}
+async function groqAsk(text){
+  let lastErr="";
+  for(const model of GROQ_MODELS){
+    let reason=/gpt-oss|qwen/.test(model);
+    for(let t=0;t<3;t++){
+      let r;try{const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),40000);
+        const body={model,temperature:0.2,max_completion_tokens:4000,response_format:{type:"json_object"},messages:[{role:"user",content:text}]};if(reason)body.reasoning_effort=/qwen/.test(model)?"none":"low";
+        r=await fetch("https://api.groq.com/openai/v1/chat/completions",{method:"POST",signal:ac.signal,headers:{"Content-Type":"application/json","Authorization":"Bearer "+qkey()},body:JSON.stringify(body)}).finally(()=>clearTimeout(tm));
+      }catch(e){lastErr=navigator.onLine===false?"인터넷 연결이 없어요":"Groq에 연결하지 못했어요";await new Promise(z=>setTimeout(z,1500*(t+1)));continue}
+      let d={};try{d=await r.json()}catch(e){}
+      const msg=(d.error&&(d.error.message+" "+(d.error.code||"")))||"";
+      if(r.ok)return {text:((d.choices||[])[0]||{message:{}}).message.content||"",model};
+      if(r.status===401)return {err:"Groq 키가 맞지 않아요 (gsk_로 시작하는 키 전체를 넣어 주세요)"};
+      if(r.status===403)return {err:"이 Groq 키는 사용 권한이 없어요"};
+      if(r.status===400&&reason&&/reasoning/i.test(msg)){reason=false;t--;continue}
+      if(r.status===404||/decommission|not found|does not exist|model_not/i.test(msg)){lastErr="Groq 모델을 찾지 못했어요";break}   // try next model
+      if(r.status===429&&/per day|\(RPD\)|\(TPD\)|daily/i.test(msg)){lastErr="Groq 오늘 무료 사용량을 다 썼어요";break}
+      if(r.status===429||r.status===498||r.status>=500){lastErr=r.status===429?"Groq 1분 사용 한도예요. 잠시 후 다시 해 주세요":"Groq 서버가 붐벼요";const ra=+r.headers.get("retry-after")||0;await new Promise(z=>setTimeout(z,Math.min(20000,ra?ra*1000:2500*(t+1))+Math.random()*800));continue}
+      return {err:"Groq 오류 "+r.status+(msg?": "+msg.slice(0,100):"")};
+    }
+  }
+  return {err:lastErr||"Groq 검사가 안 돼요"};
+}
 function gkey(){try{return localStorage.getItem(GK)||""}catch(e){return ""}}
 function skey(en){return en.toLowerCase().replace(/[’]/g,"'").replace(/[^a-z0-9' ]/g," ").replace(/\s+/g," ").trim()}
 function cardSentences(i){const out=[];(i==="spot"?[S.spotText]:[S.ex[i],S.my[i]]).forEach(t=>String(t||"").split(/\r?\n/).forEach(raw=>{const r=parseLine(raw);if(r&&!out.some(x=>skey(x.en)===skey(r.en)))out.push(r)}));return out}
@@ -416,19 +449,27 @@ async function runCheck(i,key){
   function apply(txt){const arr=JSON.parse(String(txt).replace(/^[\s\S]*?(\[)/,"$1").replace(/\][^\]]*$/,"]"));if(!Array.isArray(arr))throw 0;
     todo.forEach((r,k)=>{const c=arr.find(x=>x&&skey(x.en||"")===skey(r.en))||arr[k];if(c)S.chk[skey(r.en)]={ko:String(c.ko||""),ok:!!c.ok,wrong:Array.isArray(c.wrong)?c.wrong.map(String):[],fixed:String(c.fixed||""),why:String(c.why||""),intent:String(c.intent||""),chunks:Array.isArray(c.chunks)?c.chunks.map(String).slice(0,2):[]}});
     save();chkBusy[i]=false;chkAuto[i]=0;chkNote[i]="";chkErr[i]="";renderChk(i)}
+  async function viaGroq(){
+    const r=await groqAsk(prompt+"\nReturn a JSON object of the form {\"items\": [ ... ]} holding that array, and nothing else.");
+    if(r.text!=null){try{apply(r.text);return true}catch(e){return "Groq 답을 읽지 못했어요. 검사하기를 다시 눌러 주세요"}}
+    return r.err||false;
+  }
   async function viaClaude(){
     const r=await claudeAsk(prompt+"\nReply with the JSON array only, no other text.",3000);
     if(r.text!=null){try{apply(r.text);return true}catch(e){return "Claude 답을 읽지 못했어요. 검사하기를 다시 눌러 주세요"}}
     return r.err||false;
   }
 
-  if(!useGemini()){chkNote[i]="Claude로 검사 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;chkBusy[i]=false;chkNote[i]="";
+  if(!useGemini()||gemSkipped()){
+    if(useGroq()){chkNote[i]="Groq로 검사 중…";renderChk(i);const ok=await viaGroq();if(ok===true)return;chkBusy[i]=false;chkNote[i]="";
+      chkErr[i]=typeof ok==="string"?ok:"Groq 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";renderChk(i);return}
+    chkNote[i]="Claude로 검사 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;chkBusy[i]=false;chkNote[i]="";
     if(typeof ok==="string"){chkErr[i]=ok;chkNote[i]="";renderChk(i);return}
     chkErr[i]="Claude 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";chkNote[i]="";renderChk(i);return}
   const why=[];let quota="",busyHit=false;
   try{
     outer: for(const model of gemOrder()){
-      const tries=useClaude()?1:3;   // with a Claude key, move on to Claude sooner
+      const tries=useClaude()||useGroq()?1:3;   // with a backup key, move on to the backup sooner
       for(let t=0;t<tries;t++){
         try{res=await call(model,true);
           if(res.status===400){const tx=await res.clone().text();if(/think/i.test(tx))res=await call(model,false)}
@@ -449,6 +490,8 @@ async function runCheck(i,key){
       }
     }
   }catch(e){}
+  if(!busyHit&&quota==="day")skipGeminiToday();
+  if(useGroq()&&hard!=="인터넷 연결이 없어요"){chkNote[i]="Gemini가 안 돼서 Groq로 검사하는 중…";renderChk(i);const ok=await viaGroq();if(ok===true)return;if(typeof ok==="string"){chkBusy[i]=false;chkAuto[i]=0;chkNote[i]="";chkErr[i]="Gemini도 Groq도 안 됐어요. "+ok+(why.length?" (Gemini: "+why.slice(-4).join(" · ")+")":"");renderChk(i);return}}
   if(useClaude()&&hard!=="인터넷 연결이 없어요"){chkNote[i]="Gemini가 안 돼서 Claude로 검사하는 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;if(typeof ok==="string")hard=hard||ok}
   chkBusy[i]=false;
   const detail=why.length?" (모델별: "+why.slice(-6).join(" · ")+")":"";
@@ -823,16 +866,21 @@ document.getElementById("inClaudeWarn").hidden=!IN_CLAUDE;
 
 const gemIn=document.getElementById("gemKey");gemIn.value=gkey();
 const claudeIn=document.getElementById("claudeKey");claudeIn.value=ckey();
+const groqIn=document.getElementById("groqKey");groqIn.value=qkey();
 const aiSel=document.getElementById("aiMode");aiSel.value=aiMode();
 function nearToday(i){const t=todayIdx();return i>=t-3&&i<=t+1}
 function recheckAll(){renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);if(nearToday(s.idx))checkCard(s.idx)}})}
 claudeIn.addEventListener("change",()=>{const v=claudeIn.value.trim();try{localStorage.setItem(CK,v);if(v){localStorage.setItem(AM,"claude");aiSel.value="claude"}}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
+groqIn.addEventListener("change",()=>{const v=groqIn.value.trim();try{localStorage.setItem(QK,v);if(v&&aiMode()==="claude"&&!ckey()){localStorage.setItem(AM,"gemini");aiSel.value="gemini"}}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
+document.getElementById("groqTest").addEventListener("click",async()=>{const m=document.getElementById("groqMsg");
+  if(!qkey()){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";
+  const r=await groqAsk('Reply with the JSON object {"ok": true}');m.textContent=r.text!=null?"✓ 연결됐어요 ("+r.model.replace(/^.*\//,"")+")":"✗ "+r.err});
 document.getElementById("claudeTest").addEventListener("click",async()=>{const m=document.getElementById("claudeMsg");
   if(!ckey()){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";
   const r=await claudeAsk("Reply with just: OK",10);m.textContent=r.text!=null?"✓ 연결됐어요 ("+r.model+")":"✗ "+r.err});
 aiSel.addEventListener("change",()=>{try{localStorage.setItem(AM,aiSel.value)}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
 document.addEventListener("click",e=>{if(e.target.closest("[data-gokeys]"))document.getElementById("aiKeys").click()});
-document.getElementById("aiKeys").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;b.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>(aiSel.value==="claude"?claudeIn:gemIn).focus(),400)});
+document.getElementById("aiKeys").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;b.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>(aiSel.value==="claude"?claudeIn:aiSel.value==="groq"?groqIn:gemIn).focus(),400)});
 gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
 document.getElementById("gemTest").addEventListener("click",async()=>{const m=document.getElementById("gemMsg"),key=gkey();
   if(!key){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";const out=[];
