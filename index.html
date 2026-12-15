@@ -675,14 +675,14 @@ const LESSON_CK=[
  ["m","오전 · 분석 + 예문 5×5 + 내 문장",""],
  ["a","오후 · 쉐도잉 + 녹음 비교",""],
  ["n","자기 전 · 한→영 말하기, 막힌 문장",""],
- ["sr","간격 복습 · 한→영","sr"],
+ ["sr","한→영 떠올리기","sr"],
  ["min","바쁜 날 15분 · 예문 5개 + 자기 전","min"]
 ];
 const REVIEW_CK=[
  ["r1","이번 주 패턴 섞어 한→영 말하기",""],
  ["r2","막힌 문장만 다시 쉐도잉",""],
  ["r3","1분 혼잣말 녹음 + 듣기",""],
- ["sr","간격 복습 · 한→영","sr"]
+ ["sr","한→영 떠올리기","sr"]
 ];
 function srDays(i){const out=[];[3,7,14].forEach(k=>{const d=lessonAt(i-k);if(d)out.push(d)});return out}
 function ck(i,k){return !!(S.checks[i]&&S.checks[i][k])}
@@ -728,7 +728,7 @@ function card(s){
     if(extra==="sr"&&!sr.length)return;
     const id="c-"+i+"-"+k;
     html+='<label class="ck'+(extra==="sr"?" opt":"")+(extra==="min"?" minck":"")+'" for="'+id+'"><input type="checkbox" id="'+id+'" data-i="'+i+'" data-k="'+k+'"'+(ck(i,k)?" checked":"")+'><span>'+esc(label)+
-      (extra==="sr"?'<span class="chips">'+('<span class="chip">Day '+sr.join(" · ")+'</span>')+'</span>':"")+'</span></label>';
+      (extra==="sr"?'<span class="chips">'+('<span class="chip">Day '+sr.join(" · ")+' 복습</span>')+'</span>':"")+'</span></label>';
   });
   html+='</div>';
   if(s.type==="lesson"){
