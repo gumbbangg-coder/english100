@@ -162,6 +162,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <label class="fld" for="obsFolder">문장 폴더 <input id="obsFolder" placeholder="02 문장"></label>
       </div>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
+      <div class="row"><button type="button" id="gemTest">Gemini 연결 확인</button><span class="msg" id="gemMsg" aria-live="polite"></span></div>
       <label class="fld" for="claudeKey">Claude API 키 (유료) <input id="claudeKey" type="password" autocomplete="off" placeholder="sk-ant-..."></label>
       <div class="row"><button type="button" id="claudeTest">Claude 연결 확인</button><span class="msg" id="claudeMsg" aria-live="polite"></span></div>
       <p class="note">Claude 키 받는 곳: console.anthropic.com → 로그인 → 결제 수단·크레딧 충전 → <b>API Keys → Create Key</b>. 가벼운 모델(Haiku)을 써서 문장 하나에 1원도 안 돼요. 키를 넣으면 검사 AI가 자동으로 "Claude만"으로 바뀌어요.</p>
@@ -381,6 +382,18 @@ function checkCard(i){const key=gkey();if(!anyAI()||chkBusy[i])return;
   if(!cardSentences(i).some(r=>!S.chk[skey(r.en)])){renderChk(i);return}
   chkBusy[i]=true;chkErr[i]="";chkNote[i]="";renderChk(i);
   chkQueue=chkQueue.then(()=>runCheck(i,key)).catch(()=>{});}
+const GM="gemini_model_v1";
+const GMODELS=["gemini-3.5-flash-lite","gemini-3.1-flash-lite","gemini-flash-lite-latest","gemini-3.8-flash","gemini-flash-latest","gemini-2.5-flash-lite","gemini-2.5-flash"];
+function gemOrder(){let m="";try{m=localStorage.getItem(GM)||""}catch(e){}return GMODELS.includes(m)?[m].concat(GMODELS.filter(x=>x!==m)):GMODELS}
+function shortM(m){return m.replace(/^gemini-/,"")}
+// Read Google's error and sort it into: key, perm, gone, day, min, busy, other
+async function gemErr(res){let d="",st=res.status;try{const j=await res.clone().json();d=(j.error&&(j.error.message+" "+(j.error.status||"")+" "+JSON.stringify(j.error.details||"")))||""}catch(e){}
+  if(/API key not valid|API_KEY_INVALID|key expired/i.test(d)||(st===400&&/key/i.test(d)))return{kind:"key",msg:"API 키가 맞지 않아요. 키를 다시 붙여넣어 주세요"};
+  if(st===403){if(/leak/i.test(d))return{kind:"key",msg:"이 키는 유출된 키로 막혔어요. 새 키를 만들어 주세요"};return{kind:"perm",msg:"이 키로는 Gemini를 쓸 수 없어요 (권한 없음)"}}
+  if(st===404||/no longer available|not found|not supported/i.test(d))return{kind:"gone"};
+  if(st===429)return{kind:/PerDay|per day|daily/i.test(d)?"day":"min"};
+  if(st===0||st>=500)return{kind:"busy"};
+  return{kind:"other"}}
 async function runCheck(i,key){
   const todo=cardSentences(i).filter(r=>!S.chk[skey(r.en)]);
   if(!todo.length){chkBusy[i]=false;renderChk(i);return}
@@ -412,33 +425,40 @@ async function runCheck(i,key){
   if(!useGemini()){chkNote[i]="Claude로 검사 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;chkBusy[i]=false;chkNote[i]="";
     if(typeof ok==="string"){chkErr[i]=ok;chkNote[i]="";renderChk(i);return}
     chkErr[i]="Claude 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";chkNote[i]="";renderChk(i);return}
+  const why=[];let quota="",busyHit=false;
   try{
-    outer: for(const model of ["gemini-2.5-flash","gemini-2.5-flash-lite","gemini-flash-latest","gemini-flash-lite-latest"]){
+    outer: for(const model of gemOrder()){
       const tries=useClaude()?1:3;   // with a Claude key, move on to Claude sooner
       for(let t=0;t<tries;t++){
         try{res=await call(model,true);
           if(res.status===400){const tx=await res.clone().text();if(/think/i.test(tx))res=await call(model,false)}
           last=res.status;}
-        catch(e){res=null;last=0;if(e.message==="Failed to fetch"&&!navigator.onLine){hard="인터넷 연결이 없어요";break outer}}
+        catch(e){res=null;last=0;if(!navigator.onLine){hard="인터넷 연결이 없어요";break outer}}
         if(res&&res.ok){
-          try{const data=await res.json();apply(data.candidates[0].content.parts.map(p=>p.text||"").join(""));return;
+          try{const data=await res.json();apply(data.candidates[0].content.parts.map(p=>p.text||"").join(""));try{localStorage.setItem(GM,model)}catch(e){}return;
           }catch(e){last=0;await wait(1000);continue}   // odd answer: just ask again
         }
-        if(res&&(res.status===400||res.status===403)){let d="";try{d=(await res.json()).error.message}catch(e){}if(/key/i.test(d)){hard="API 키가 맞지 않아요";break outer}}
-        if(res&&res.status===404)continue outer;
-        if(res&&res.status===429)continue outer;      // this model's free quota is used up: try the next one
-        if(busy(last)){chkNote[i]="Google 서버가 붐벼서 다시 시도하는 중…";renderChk(i);await wait([1500,4000,8000][t]+Math.random()*1000);continue}
+        const g=res?await gemErr(res):{kind:"busy",msg:"연결 끊김"};
+        why.push(shortM(model)+" "+(res?res.status:"연결 끊김"));
+        if(g.kind==="key"||g.kind==="perm"){hard=g.msg;break outer}
+        if(g.kind==="gone")continue outer;            // model retired or not open to this key: try the next one
+        if(g.kind==="day"){quota=quota||"day";continue outer}   // this model's daily free quota is used up
+        if(g.kind==="min"){quota="min";continue outer}
+        if(g.kind==="busy"){busyHit=true;chkNote[i]="Google 서버가 붐벼서 다시 시도하는 중…";renderChk(i);await wait([1500,4000,8000][t]+Math.random()*1000);continue}
         break;
       }
     }
   }catch(e){}
   if(useClaude()&&hard!=="인터넷 연결이 없어요"){chkNote[i]="Gemini가 안 돼서 Claude로 검사하는 중…";renderChk(i);const ok=await viaClaude();if(ok===true)return;if(typeof ok==="string")hard=hard||ok}
   chkBusy[i]=false;
-  if(hard){chkErr[i]=hard;chkNote[i]="";renderChk(i);return}
-  // still failing: try again by itself later (30s, then 90s), only then show an error
+  const detail=why.length?" (모델별: "+why.slice(-6).join(" · ")+")":"";
+  if(hard){chkErr[i]=hard+detail;chkNote[i]="";renderChk(i);return}
+  if(!busyHit&&quota==="day"){chkAuto[i]=0;chkNote[i]="";chkErr[i]="오늘 무료 사용량을 다 썼어요. 한국 시간 오후 5시 이후 다시 검사하기를 눌러 주세요"+detail;renderChk(i);return}
+  if(!busyHit&&!quota&&why.length){chkAuto[i]=0;chkNote[i]="";chkErr[i]="이 키로 쓸 수 있는 Gemini 모델을 못 찾았어요. 키 설정에서 'Gemini 연결 확인'을 눌러 주세요"+detail;renderChk(i);return}
+  // busy or per-minute limit: try again by itself later (30s, then 90s), only then show an error
   const n=chkAuto[i]||0;
-  if(n<2){chkAuto[i]=n+1;const sec=n?90:30;chkNote[i]="Google 서버가 붐벼요. "+sec+"초 뒤 자동으로 다시 검사해요";renderChk(i);setTimeout(()=>checkCard(i),sec*1000);return}
-  chkAuto[i]=0;chkNote[i]="";chkErr[i]=last===429?"오늘 무료 사용량을 다 썼어요. 내일 다시 검사돼요":"지금은 검사가 안 돼요. 잠시 후 검사하기를 눌러 주세요";renderChk(i);
+  if(n<2){chkAuto[i]=n+1;const sec=quota==="min"?(n?90:60):(n?90:30);chkNote[i]=(quota==="min"?"1분 사용 한도에 걸렸어요. ":"Google 서버가 붐벼요. ")+sec+"초 뒤 자동으로 다시 검사해요";renderChk(i);setTimeout(()=>checkCard(i),sec*1000);return}
+  chkAuto[i]=0;chkNote[i]="";chkErr[i]=(quota==="min"?"1분 사용 한도가 계속 걸려요":"Google 서버가 계속 붐벼요")+". 잠시 후 검사하기를 눌러 주세요"+detail;renderChk(i);
 }
 // Journal: memo lines are appended (never overwritten) to today's note 04 일지/YYYY-MM-DD; sent lines are remembered
 const lastSel={};document.addEventListener("focusout",e=>{const t=e.target;if(t.dataset&&t.dataset.memo!==undefined)lastSel[t.dataset.memo]=t.selectionEnd},true);
@@ -804,7 +824,8 @@ document.getElementById("inClaudeWarn").hidden=!IN_CLAUDE;
 const gemIn=document.getElementById("gemKey");gemIn.value=gkey();
 const claudeIn=document.getElementById("claudeKey");claudeIn.value=ckey();
 const aiSel=document.getElementById("aiMode");aiSel.value=aiMode();
-function recheckAll(){renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})}
+function nearToday(i){const t=todayIdx();return i>=t-3&&i<=t+1}
+function recheckAll(){renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);if(nearToday(s.idx))checkCard(s.idx)}})}
 claudeIn.addEventListener("change",()=>{const v=claudeIn.value.trim();try{localStorage.setItem(CK,v);if(v){localStorage.setItem(AM,"claude");aiSel.value="claude"}}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
 document.getElementById("claudeTest").addEventListener("click",async()=>{const m=document.getElementById("claudeMsg");
   if(!ckey()){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";
@@ -812,7 +833,14 @@ document.getElementById("claudeTest").addEventListener("click",async()=>{const m
 aiSel.addEventListener("change",()=>{try{localStorage.setItem(AM,aiSel.value)}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
 document.addEventListener("click",e=>{if(e.target.closest("[data-gokeys]"))document.getElementById("aiKeys").click()});
 document.getElementById("aiKeys").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;b.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>(aiSel.value==="claude"?claudeIn:gemIn).focus(),400)});
-gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}renderChk("spot");checkCard("spot");slots.forEach(s=>{if(s.type==="lesson"&&cardSentences(s.idx).length){renderChk(s.idx);checkCard(s.idx)}})});
+gemIn.addEventListener("change",()=>{try{localStorage.setItem(GK,gemIn.value.trim())}catch(e){}slots.forEach(s=>{chkErr[s.idx]=""});chkErr.spot="";recheckAll()});
+document.getElementById("gemTest").addEventListener("click",async()=>{const m=document.getElementById("gemMsg"),key=gkey();
+  if(!key){m.textContent="먼저 키를 붙여넣어 주세요";return}m.textContent="확인 중…";const out=[];
+  for(const model of gemOrder()){let r;try{r=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{method:"POST",headers:{"Content-Type":"application/json","x-goog-api-key":key},body:JSON.stringify({contents:[{parts:[{text:"Reply with just: OK"}]}]})})}catch(e){out.push(shortM(model)+" 연결 끊김");m.textContent=out.join(" · ");continue}
+    if(r.ok){try{localStorage.setItem(GM,model)}catch(e){}m.textContent="✓ 연결됐어요 ("+shortM(model)+")"+(out.length?" · 안 된 모델: "+out.join(" · "):"");return}
+    const g=await gemErr(r);const lab={key:"키 오류",perm:"권한 없음",gone:"없는 모델",day:"오늘 한도 끝",min:"1분 한도",busy:"붐빔",other:"오류"}[g.kind];
+    out.push(shortM(model)+" "+lab+" "+r.status);m.textContent="확인 중… "+out.join(" · ");if(g.kind==="key"||g.kind==="perm"){m.textContent="✗ "+g.msg;return}}
+  m.textContent="✗ 되는 모델이 없어요: "+out.join(" · ")});
 // spot box
 const spotBox=document.getElementById("spotBox"),spotText=document.getElementById("spotText"),spotLoc=document.getElementById("spotLoc");
 function showSpot(){spotText.value=S.spotText;spotLoc.value=S.spotLoc;document.querySelectorAll(".srcb").forEach(b=>b.setAttribute("aria-pressed",b.dataset.src===S.spotSrc?"true":"false"));renderChk("spot")}
@@ -828,7 +856,7 @@ spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.s
 spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
 document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");save();showSpot()});
 document.getElementById("setupList").addEventListener("click",e=>{const a=e.target.closest("[data-setup]");if(a){S.setup[SETUP[+a.dataset.setup][1]]=Date.now();save();setTimeout(renderSetup,400)}});
-setTimeout(()=>{if(!anyAI())return;checkCard("spot");slots.forEach(x=>{if(x.type==="lesson"&&cardSentences(x.idx).some(r=>!S.chk[skey(r.en)]))checkCard(x.idx)})},800);
+setTimeout(()=>{if(!anyAI())return;checkCard("spot");slots.forEach(x=>{if(x.type==="lesson"&&nearToday(x.idx)&&cardSentences(x.idx).some(r=>!S.chk[skey(r.en)]))checkCard(x.idx)})},800);
 function showObs(){vaultIn.value=S.obs.vault||"";folderIn.value=S.obs.folder||"";renderSetup();showSpot()}
 showObs();
 function obsSettings(){S.obs={vault:vaultIn.value,folder:folderIn.value};save();renderSetup();renderChk("spot");slots.forEach(x=>{if(x.type==="lesson")renderChk(x.idx)});document.querySelectorAll(".obs-link[id^='obs-']").forEach(a=>updObs(a.id.slice(4)))}
