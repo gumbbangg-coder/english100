@@ -906,7 +906,7 @@ spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.s
   const us=e.target.closest("[data-unsend]");if(us){unSend(us);return}
   const rc=e.target.closest("[data-recheck]");if(rc){checkCard("spot");return}});
 spotBox.addEventListener("change",e=>{const t=e.target;if(t.dataset.intent){S.intent[t.dataset.intent]=t.value;save();renderChk("spot")}});
-document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");save();showSpot()});
+document.getElementById("spotClear").addEventListener("click",()=>{S.spotText=String(S.spotText).split(/\r?\n/).filter(l=>{const r=parseLine(l);return r&&!S.sent[skey(r.en)]}).join("\n");S.spotLoc="";spotLoc.value="";save();showSpot()});
 document.getElementById("setupList").addEventListener("click",e=>{const a=e.target.closest("[data-setup]");if(a){S.setup[SETUP[+a.dataset.setup][1]]=Date.now();save();setTimeout(renderSetup,400)}});
 setTimeout(()=>{if(!anyAI())return;checkCard("spot");slots.forEach(x=>{if(x.type==="lesson"&&nearToday(x.idx)&&cardSentences(x.idx).some(r=>!S.chk[skey(r.en)]))checkCard(x.idx)})},800);
 function showObs(){vaultIn.value=S.obs.vault||"";folderIn.value=S.obs.folder||"";renderSetup();showSpot()}
