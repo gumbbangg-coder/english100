@@ -82,6 +82,7 @@ details.box[open]>summary::after{content:"접기"}
 .pat{font-size:1.2rem;font-weight:700;line-height:1.3;margin:0}
 .pat mark{background:linear-gradient(transparent 55%,var(--marker) 55%);color:inherit;padding:0 2px}
 .mean{color:var(--muted);font-size:.85rem;margin:0}
+.chkrow{display:flex;gap:8px;align-items:center;font-size:.85rem;margin:6px 0}
 .meanrow{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.meanrow .mean{flex:0 1 auto}
 .pron{flex:1 1 7em;min-width:6em;font:inherit;font-size:.85rem;padding:3px 8px;border:1px dashed var(--line);border-radius:6px;background:transparent;color:var(--ink)}.pron:not(:placeholder-shown){border-style:solid;color:var(--accent,var(--ink));font-weight:600}
 .chap{font-size:.72rem;color:var(--muted)}
@@ -165,6 +166,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <label class="fld" for="obsVault">볼트 이름 <input id="obsVault" placeholder="English100"></label>
         <label class="fld" for="obsFolder">문장 폴더 <input id="obsFolder" placeholder="02 문장"></label>
       </div>
+      <label class="chkrow"><input type="checkbox" id="obsReturn"> 보낸 뒤 학습장으로 자동으로 돌아오기 (노트는 열지 않고 저장만)</label>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
       <div class="row"><button type="button" id="gemTest">Gemini 연결 확인</button><span class="msg" id="gemMsg" aria-live="polite"></span></div>
       <label class="fld" for="groqKey">Groq API 키 (무료 예비, Gemini가 안 될 때) <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
@@ -389,8 +391,13 @@ function sentenceMd(en,r,ctx){
     "\n\n## 바꿔 말하기\n- \n\n## 카드\n"+(ko||"(뜻)")+" :: "+en+"\n\n#flashcards\n";
 }
 function needFill(k,ko,sent){if(!ko)return false;const p=S.sentKo[k];if(p!==undefined)return p!==ko;return Date.now()-sent<7*864e5}
-function fillUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),false)}
-function sendUri(en,r,ctx){return newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true)}
+// After a send, let Obsidian create the note without opening it and hand control back to this page (x-success)
+const RET="obs_return_v1";
+function retOn(){try{return localStorage.getItem(RET)!=="0"}catch(e){return true}}
+function backTail(g){if(!retOn()||!/^https?:$/.test(location.protocol))return "";return "&silent&x-success="+encodeURIComponent(location.href.split("#")[0]+"#back-"+g)}
+function withBack(g,u){return u+backTail(g)}
+function fillUri(en,r,ctx,g){return withBack(g,newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),false))}
+function sendUri(en,r,ctx,g){return withBack(g,newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true))}
 function chkHtml(i){
   const list=cardSentences(i);if(!list.length)return "";
   const ctx=ctxOf(i),key=anyAI();let h="";
@@ -402,7 +409,7 @@ function chkHtml(i){
     h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b></div>'+
       (sent?'<small>'+escH(c.ko)+'</small>':'<input class="koin" data-ko="'+escH(k)+'" value="'+escH(c.ko)+'" placeholder="'+(key?"뜻 (검사하면 자동)":"뜻 (한국어로 적기)")+'" aria-label="뜻">')+
       '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
-      (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>'+(needFill(k,c.ko,sent)?'<a class="obs-link send fill" data-fill="'+escH(k)+'" data-g="'+i+'" href="'+escH(fillUri(r.en,c,ctx))+'">뜻 넣기</a>':''):'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx))+'">보내기</a>')+'</div></div>';
+      (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>'+(needFill(k,c.ko,sent)?'<a class="obs-link send fill" data-fill="'+escH(k)+'" data-g="'+i+'" href="'+escH(fillUri(r.en,c,ctx,i))+'">뜻 넣기</a>':''):'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx,i))+'">보내기</a>')+'</div></div>';
   });
   if(!key)h+='<p class="warn">이 주소(페이지)에는 AI 키가 없어서 뜻·의도·문법 검사가 꺼져 있어요. 키는 페이지 주소마다 따로 저장돼요. <button type="button" data-gokeys>키 넣기</button></p>';
   if(chkNote[i])h+='<p class="note">'+escH(chkNote[i])+'</p>';
@@ -515,7 +522,7 @@ function jStatus(i){const l=S.jlog[i]||[];return l.length?"✓ 보냄: "+l.join(
 function jEntry(i){const s=slots[i];return "\n### "+ymd(new Date())+" · Day "+s.day+"\n"+String(S.memo[i]||"").trim()+"\n"}
 function jUri(i){const o=S.obs||{},key=noteFile(String(S.jkey[i]||"").trim()),first=!S.jnotes[key],s=slots[i];
   const md=first?"---\n날짜: "+ymd(new Date())+"\n분류: "+JSON.stringify(S.jtag[i]||"")+"\n출처: \"[["+BOOK+"]]\"\n위치: \"Day "+s.day+"\"\ntags:\n  - 깨달음\n---\n"+jEntry(i):jEntry(i);
-  return "obsidian://new?"+(o.vault?"vault="+encodeURIComponent(o.vault.trim())+"&":"")+"file="+encodeURIComponent("04 일지/"+key)+"&content="+encodeURIComponent(md)+(first?"":"&append=true")}
+  return "obsidian://new?"+(o.vault?"vault="+encodeURIComponent(o.vault.trim())+"&":"")+"file="+encodeURIComponent("04 일지/"+key)+"&content="+encodeURIComponent(md)+(first?"":"&append=true")+backTail(i)}
 // Vault setup: one obsidian://new per note (a link cannot create several files or .base files, so views are ```base blocks inside notes)
 function baseBlock(filters,view){return "```base\nfilters:\n  and:\n"+filters.map(f=>"    - "+f+"\n").join("")+"views:\n"+view+"```\n"}
 const SENT_F='file.inFolder("02 문장")';
@@ -832,10 +839,10 @@ function watchObs(uri,onFail){let gone=false;const mark=()=>{gone=true};
     setTimeout(()=>{done();if(gone||document.hidden)return;onFail()},2500)},2000)}
 const OBS_FAIL="옵시디언이 열리지 않아서 보내지 못했어요. 보내기를 한 번 더 눌러 주세요";
 function markSent(a){const g=a.dataset.g,k=a.dataset.send,gi=g==="spot"?g:+g,r=findEn(g,k),prevKo=S.sentKo[k];
-  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko}S.sent[k]=Date.now();save();chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi),gi);S.sentKo[k]=c.ko}S.sent[k]=Date.now();save();chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
   watchObs(a.href,()=>{delete S.sent[k];if(prevKo===undefined)delete S.sentKo[k];else S.sentKo[k]=prevKo;save();chkNote[gi]=OBS_FAIL;renderChk(gi)})}
 function markFill(a){const g=a.dataset.g,k=a.dataset.fill,gi=g==="spot"?g:+g,r=findEn(g,k),prevKo=S.sentKo[k];
-  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko;save()}chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi),gi);S.sentKo[k]=c.ko;save()}chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
   watchObs(a.href,()=>{if(prevKo===undefined)delete S.sentKo[k];else S.sentKo[k]=prevKo;save();chkNote[gi]="옵시디언이 열리지 않아서 뜻을 넣지 못했어요. 뜻 넣기를 한 번 더 눌러 주세요";renderChk(gi)})}
 function unSend(b){if(!confirmSoft(b))return;delete S.sent[b.dataset.unsend];save();renderChk(b.dataset.g==="spot"?"spot":+b.dataset.g)}
 function confirmSoft(b){if(b.dataset.armed)return true;b.dataset.armed="1";b.textContent="옵시디언에서 지운 뒤 한 번 더 누르세요";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="✓ 보냄 · 다시 보내기"}},4000);return false}
@@ -995,6 +1002,13 @@ startInput.addEventListener("change",renderAlarms);
 render();
 renderAlarms();
 initRemote();
+const retBox=document.getElementById("obsReturn");retBox.checked=retOn();
+retBox.addEventListener("change",()=>{try{localStorage.setItem(RET,retBox.checked?"1":"0")}catch(e){}render();showSpot()});
+// Came back from Obsidian (x-success): open the card that was sent from and scroll to it
+if(/^#back-/.test(location.hash)){const g=location.hash.slice(6);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+  setTimeout(()=>{let el;if(g==="spot"){const b=document.getElementById("spotBox");b.open=true;el=document.getElementById("chk-spot")||b}
+    else{const c=document.getElementById("slot-"+g);if(c){const d=c.closest("details");if(d)d.open=true;if(c.classList.contains("folded"))setFold(c,false);el=document.getElementById("chk-"+g)||c}}
+    if(el)el.scrollIntoView({block:"center"})},300)}
 })();
 </script>
 
