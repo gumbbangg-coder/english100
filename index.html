@@ -823,10 +823,20 @@ list.addEventListener("input",e=>{
   if(t.dataset.pk){const n=t.dataset.pk;S.pat[n]=S.pat[n]||{};S.pat[n].k=t.value;save()}
 });
 function findEn(g,k){const r=cardSentences(g==="spot"?g:+g).find(x=>skey(x.en)===k);return r}
-function markSent(a){const g=a.dataset.g,k=a.dataset.send,gi=g==="spot"?g:+g,r=findEn(g,k);
-  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko}S.sent[a.dataset.send]=Date.now();save();setTimeout(()=>renderChk(g==="spot"?g:+g),400)}
-function markFill(a){const g=a.dataset.g,k=a.dataset.fill,gi=g==="spot"?g:+g,r=findEn(g,k);
-  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko;save()}setTimeout(()=>renderChk(gi),400)}
+// Did Obsidian really open? If this page is still in front ~2s after the tap, open it once more;
+// if it still did not open, call onFail so the send can be undone and tried again.
+function watchObs(uri,onFail){let gone=false;const mark=()=>{gone=true};
+  document.addEventListener("visibilitychange",mark);window.addEventListener("blur",mark);window.addEventListener("pagehide",mark);
+  const done=()=>{document.removeEventListener("visibilitychange",mark);window.removeEventListener("blur",mark);window.removeEventListener("pagehide",mark)};
+  setTimeout(()=>{if(gone||document.hidden)return done();try{location.href=uri}catch(e){}
+    setTimeout(()=>{done();if(gone||document.hidden)return;onFail()},2500)},2000)}
+const OBS_FAIL="옵시디언이 열리지 않아서 보내지 못했어요. 보내기를 한 번 더 눌러 주세요";
+function markSent(a){const g=a.dataset.g,k=a.dataset.send,gi=g==="spot"?g:+g,r=findEn(g,k),prevKo=S.sentKo[k];
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=sendUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko}S.sent[k]=Date.now();save();chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
+  watchObs(a.href,()=>{delete S.sent[k];if(prevKo===undefined)delete S.sentKo[k];else S.sentKo[k]=prevKo;save();chkNote[gi]=OBS_FAIL;renderChk(gi)})}
+function markFill(a){const g=a.dataset.g,k=a.dataset.fill,gi=g==="spot"?g:+g,r=findEn(g,k),prevKo=S.sentKo[k];
+  if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi));S.sentKo[k]=c.ko;save()}chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
+  watchObs(a.href,()=>{if(prevKo===undefined)delete S.sentKo[k];else S.sentKo[k]=prevKo;save();chkNote[gi]="옵시디언이 열리지 않아서 뜻을 넣지 못했어요. 뜻 넣기를 한 번 더 눌러 주세요";renderChk(gi)})}
 function unSend(b){if(!confirmSoft(b))return;delete S.sent[b.dataset.unsend];save();renderChk(b.dataset.g==="spot"?"spot":+b.dataset.g)}
 function confirmSoft(b){if(b.dataset.armed)return true;b.dataset.armed="1";b.textContent="옵시디언에서 지운 뒤 한 번 더 누르세요";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="✓ 보냄 · 다시 보내기"}},4000);return false}
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ko!==undefined){S.ko[t.dataset.ko]=t.value;save()}
@@ -859,8 +869,11 @@ list.addEventListener("click",e=>{
   if(js){const i=+js.dataset.jsend,m=document.getElementById("jmsg-"+i),key=noteFile(String(S.jkey[i]||"").trim());
     if(!key){e.preventDefault();m.textContent="핵심 단어(제목)를 먼저 적어 주세요";return}
     if(!String(S.memo[i]||"").trim()){e.preventDefault();m.textContent="세부 내용을 적어 주세요";return}
-    js.href=jUri(i);S.jnotes[key]=ymd(new Date());(S.jlog[i]=S.jlog[i]||[]).push(key);S.jkey[i]="";S.jtag[i]="";S.memo[i]="";save();
-    setTimeout(()=>refreshCard(i),400);return}
+    js.href=jUri(i);const back={jkey:S.jkey[i],jtag:S.jtag[i],memo:S.memo[i],had:Object.prototype.hasOwnProperty.call(S.jnotes,key),jn:S.jnotes[key]};
+    S.jnotes[key]=ymd(new Date());(S.jlog[i]=S.jlog[i]||[]).push(key);S.jkey[i]="";S.jtag[i]="";S.memo[i]="";save();
+    setTimeout(()=>refreshCard(i),400);
+    watchObs(js.href,()=>{S.jkey[i]=back.jkey;S.jtag[i]=back.jtag;S.memo[i]=back.memo;if(back.had)S.jnotes[key]=back.jn;else delete S.jnotes[key];S.jlog[i].pop();save();refreshCard(i);
+      const mm=document.getElementById("jmsg-"+i);if(mm)mm.textContent="옵시디언이 열리지 않아서 보내지 못했어요. 일지로 보내기를 한 번 더 눌러 주세요"});return}
   const rc=e.target.closest("[data-recheck]");
   if(rc){const g=rc.dataset.recheck;checkCard(g==="spot"?g:+g);return}
   const nb=e.target.closest(".nb-link");
