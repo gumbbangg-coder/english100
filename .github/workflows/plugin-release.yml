@@ -1,0 +1,25 @@
+# Publishes the English100 Inbox Obsidian plugin as a GitHub release (BRAT installs from it).
+name: plugin-release
+on:
+  push:
+    branches: [main]
+    paths: ["manifest.json", "obsidian-plugin/**", ".github/workflows/plugin-release.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Create or update release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./manifest.json').version")
+          cp manifest.json obsidian-plugin/manifest.json
+          if gh release view "$V" >/dev/null 2>&1; then
+            gh release upload "$V" obsidian-plugin/main.js obsidian-plugin/manifest.json --clobber
+          else
+            gh release create "$V" obsidian-plugin/main.js obsidian-plugin/manifest.json --title "English100 Inbox $V" --notes "Obsidian plugin for the English100 study page."
+          fi
