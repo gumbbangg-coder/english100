@@ -117,6 +117,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 .fld input{font:inherit;font-size:.85rem;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0}
 .sync{font-size:.75rem;color:var(--muted)}
 .sync.ok{color:var(--green)}
+.wait{color:var(--muted)!important}.allsend{width:100%;margin-top:6px}.allsend[disabled]{opacity:.55}
 .syncbox{border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:8px 0;margin:8px 0}
 .alarms{display:grid;gap:8px}
 .alarm{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:.86rem}
@@ -172,8 +173,12 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <div class="row"><button type="button" id="ghSync">동기화 연결 · 지금 맞추기</button><span class="msg" id="ghMsg" aria-live="polite"></span></div>
         <p class="note">토큰 만들기: <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=english100%20sync" target="_blank" rel="noopener">이 링크</a> → 맨 아래 <b>Generate token</b> → ghp_로 시작하는 글자 복사 → 위 칸에 붙여넣기 → 연결. (Expiration은 "No expiration"을 고르면 다시 만들 필요가 없어요.) 기록은 내 GitHub의 비밀 Gist에 저장되고, AI 키는 올라가지 않아요.</p>
       </div>
+      <div class="syncbox"><b>옵시디언 플러그인 (앱 전환 없이 보내기)</b>
+        <p class="msg" id="plugMsg" aria-live="polite"></p>
+        <p class="note">설치: 옵시디언 → 설정 → 커뮤니티 플러그인 → 찾아보기 → <b>BRAT</b> 설치·사용 → BRAT 설정 → <b>Add beta plugin</b> → <b>gumbbangg-coder/english100</b> → 설정에 생긴 <b>English100 Inbox</b>에 위 GitHub 토큰을 넣고 <b>가져오기</b>.</p>
+      </div>
       <label class="chkrow"><input type="checkbox" id="obsReturn"> 보낸 뒤 학습장으로 자동으로 돌아오기 (노트는 열지 않고 저장만)</label>
-      <p class="note">페이지 버전: 12-20 b (동기화) (이 글자가 보이면 최신이에요)</p>
+      <p class="note">페이지 버전: 12-20 c (플러그인) (이 글자가 보이면 최신이에요)</p>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
       <div class="row"><button type="button" id="gemTest">Gemini 연결 확인</button><span class="msg" id="gemMsg" aria-live="polite"></span></div>
       <label class="fld" for="groqKey">Groq API 키 (무료 예비, Gemini가 안 될 때) <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
@@ -247,7 +252,7 @@ try{const raw=localStorage.getItem(KEY);if(raw){S=Object.assign(S,JSON.parse(raw
 const DEF_VAULT="English100", DEF_FOLDER="02 문장", BOOK="영어회화 100일";
 // Fill in the real vault/folder for people who saved the old empty defaults
 function fixObs(){S.obs=S.obs||{};const v=(S.obs.vault||"").trim();if(!v||v==="Gabrielle's Easy English"||v==="English")S.obs.vault=DEF_VAULT;const f=(S.obs.folder||"").trim();if(!f||f==="영어회화 100일"||f==="Chapters")S.obs.folder=DEF_FOLDER;
-  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog","sentKo","pron","fold"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
+  ["sent","intent","setup","ko","jsent","jkey","jtag","jnotes","jlog","sentKo","pron","fold","outbox","sentQ"].forEach(k=>{if(!S[k]||typeof S[k]!=="object")S[k]={}});if(typeof S.spotText!=="string")S.spotText="";if(S.spotSrc!=="일상"&&S.spotSrc!=="전공")S.spotSrc="일상";if(typeof S.spotLoc!=="string")S.spotLoc=""}
 const BLANK=()=>({start:"2026-12-04",checks:{},memo:{},pat:{},ex:{},my:{},ai:{},chk:{},obs:{vault:DEF_VAULT,folder:DEF_FOLDER},alarm:{am:"08:00",pm:"14:00",night:"22:30"},updatedAt:0});
 S=Object.assign(BLANK(),S);fixObs();
 function writeLocal(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -259,7 +264,7 @@ const syncEl=()=>document.getElementById("sync");
 function setSync(k){const el=syncEl();if(!el)return;
   el.className="sync"+(k==="ok"?" ok":"");
   el.textContent=k==="ok"?"✓ 동기화":k==="saving"?"저장 중…":k==="err"?"동기화 실패":"기기 저장";el.title=k==="ok"?"폰·PC에 자동으로 맞춰져요":k==="err"?"동기화 실패, 이 기기에는 저장됨. 키 설정에서 확인하세요":"이 휴대폰(브라우저)에만 저장돼요. 백업은 아래 기록 백업에서";}
-function queueRemote(){if(ghTok()){setSync("saving");clearTimeout(ghTimer);ghTimer=setTimeout(()=>syncNow(),2500);return}if(!remoteRef)return;setSync("saving");clearTimeout(timer);timer=setTimeout(flush,700)}
+function queueRemote(){if(ghTok()){setSync("saving");clearTimeout(ghTimer);ghTimer=setTimeout(()=>{ghTimer=null;syncNow()},2500);return}if(!remoteRef)return;setSync("saving");clearTimeout(timer);timer=setTimeout(flush,700)}
 async function flush(){
   if(writing){again=true;return}
   writing=true;
@@ -405,6 +410,19 @@ function backTail(g){if(!retOn()||!/^https?:$/.test(location.protocol))return ""
 function withBack(g,u){return u+backTail(g)}
 function fillUri(en,r,ctx,g){return withBack(g,newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),false))}
 function sendUri(en,r,ctx,g){return withBack(g,newUri((S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en),sentenceMd(en,r,ctx),true))}
+function plugRow(k,i,c,sent){const id=S.sentQ[k],st=sent?qState(id):"";const a='data-g="'+i+'" ';
+  if(!sent)return '<button type="button" class="obs-link send" data-qsend="'+escH(k)+'" '+a+'>보내기</button>';
+  const fill=needFill(k,c.ko,sent)?'<button type="button" class="obs-link send fill" data-qfill="'+escH(k)+'" '+a+'>뜻 넣기</button>':"";
+  if(st==="wait")return '<span class="sent wait">⏳ 옵시디언 대기</span>'+fill;
+  if(st==="err")return '<span class="bad">옵시디언에 못 넣었어요: '+escH(qErr(id))+'</span> <button type="button" data-qsend="'+escH(k)+'" '+a+'>다시 보내기</button>';
+  return '<button type="button" class="sent" data-unsend="'+escH(k)+'" '+a+'>✓ 옵시디언에 있음'+(st===""?"":"")+'</button>'+fill}
+// One button per Day: only when every sentence was checked and none is wrong
+function allSendHtml(i,list){if(!pluginOn())return "";const key=anyAI();
+  const rows=list.map(r=>({r,k:skey(r.en),c:resOf(r.en)})),todo=rows.filter(x=>x.c.ok&&!S.sent[x.k]);if(!todo.length)return "";
+  const wrong=rows.filter(x=>!x.c.ok).length,unchk=key?rows.filter(x=>!S.chk[x.k]).length:0;
+  if(chkBusy[i]||unchk)return '<button type="button" class="allsend" disabled>모두 보내기 · 검사가 끝나면 켜져요</button>';
+  if(wrong)return '<button type="button" class="allsend" disabled>모두 보내기 · 틀린 문장 '+wrong+'개를 고치면 켜져요</button>';
+  return '<button type="button" class="allsend primary" data-allsend="'+i+'">모두 보내기 ('+todo.length+'문장) → 옵시디언 열기</button>'}
 function chkHtml(i){
   const list=cardSentences(i);if(!list.length)return "";
   const ctx=ctxOf(i),key=anyAI();let h="";
@@ -416,13 +434,14 @@ function chkHtml(i){
     h+='<div class="ci ok"><div><b>'+escH(r.en)+'</b></div>'+
       (sent?'<small>'+escH(c.ko)+'</small>':'<input class="koin" data-ko="'+escH(k)+'" value="'+escH(c.ko)+'" placeholder="'+(key?"뜻 (검사하면 자동)":"뜻 (한국어로 적기)")+'" aria-label="뜻">')+
       '<div class="crow">'+sel+'<small>'+c.chunks.map(x=>"["+escH(x)+"]").join(" ")+'</small>'+
-      (sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>'+(needFill(k,c.ko,sent)?'<a class="obs-link send fill" data-fill="'+escH(k)+'" data-g="'+i+'" href="'+escH(fillUri(r.en,c,ctx,i))+'">뜻 넣기</a>':''):'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx,i))+'">보내기</a>')+'</div></div>';
+      (pluginOn()?plugRow(k,i,c,sent):sent?'<button type="button" class="sent" data-unsend="'+escH(k)+'" data-g="'+i+'">✓ 보냄 · 다시 보내기</button>'+(needFill(k,c.ko,sent)?'<a class="obs-link send fill" data-fill="'+escH(k)+'" data-g="'+i+'" href="'+escH(fillUri(r.en,c,ctx,i))+'">뜻 넣기</a>':''):'<a class="obs-link send" data-send="'+escH(k)+'" data-g="'+i+'" href="'+escH(sendUri(r.en,c,ctx,i))+'">보내기</a>')+'</div></div>';
   });
   if(!key)h+='<p class="warn">이 주소(페이지)에는 AI 키가 없어서 뜻·의도·문법 검사가 꺼져 있어요. 키는 페이지 주소마다 따로 저장돼요. <button type="button" data-gokeys>키 넣기</button></p>';
   if(chkNote[i])h+='<p class="note">'+escH(chkNote[i])+'</p>';
   else if(chkBusy[i])h+='<p class="note">검사 중… (보통 5~15초)</p>';
   else if(chkErr[i])h+='<p class="note bad">검사 실패: '+escH(chkErr[i])+'</p>';
   if(key&&!chkBusy[i]&&list.some(r=>!S.chk[skey(r.en)]))h+='<button type="button" data-recheck="'+i+'">검사하기</button>';
+  h+=allSendHtml(i,list);
   return h;
 }
 function renderChk(i){const el=document.getElementById("chk-"+i);if(el)el.innerHTML=chkHtml(i)}
@@ -678,7 +697,9 @@ async function findGist(){let id=lsGet(GI);if(id)return id;
   for(let pg=1;pg<=5;pg++){const l=await (await gh("/gists?per_page=100&page="+pg)).json();if(!Array.isArray(l)||!l.length)break;const g=l.find(x=>x.files&&x.files[GF]);if(g){lsSet(GI,g.id);return g.id}if(l.length<100)break}
   return ""}
 async function pullGist(id){const r=await gh("/gists/"+id,{ok404:true});if(r.status===404){lsSet(GI,null);return null}
-  const g=await r.json(),f=g.files&&g.files[GF];if(!f)return null;let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url,{cache:"no-store"})).text();try{return JSON.parse(txt)}catch(e){return null}}
+  const g=await r.json(),f=g.files&&g.files[GF];
+  const sf=g.files&&g.files[STATF];if(sf){try{let t=sf.content;if(sf.truncated)t=await (await fetch(sf.raw_url,{cache:"no-store"})).text();const ns=JSON.parse(t);const was=JSON.stringify(obsStat);obsStat=ns;lsSet("obs_stat_v1",t);if(was!==JSON.stringify(ns))statChanged=true}catch(e){}}
+  if(!f)return null;let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url,{cache:"no-store"})).text();try{return JSON.parse(txt)}catch(e){return null}}
 let pushedAt=0;
 async function pushGist(id){pushedAt=+S.updatedAt||0;const body={files:{[GF]:{content:JSON.stringify(S)}}};
   if(id){await gh("/gists/"+id,{method:"PATCH",body});return id}
@@ -691,7 +712,7 @@ function applyState(r){S=Object.assign(BLANK(),r);fixObs();writeLocal();startInp
   doRender()}
 let pendingRender=false;function doRender(){pendingRender=false;showObs();render();renderAlarms()}
 document.addEventListener("focusout",()=>{if(pendingRender)setTimeout(()=>{if(pendingRender&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))doRender()},300)});
-let syncing=false,syncAgain=false;
+let syncing=false,syncAgain=false,ghTimer=null;
 async function syncNow(manual){
   if(!ghTok()){setSync("local");return}
   if(syncing){syncAgain=true;return}syncing=true;setSync("saving");
@@ -706,11 +727,26 @@ async function syncNow(manual){
       if(rc&&!lc)applyState(remote);
       else if(rc&&lc){applyState(mergeRec(S,remote));S.updatedAt=Date.now();writeLocal();await pushGist(id)}
       else if(lc)await pushGist(id)}
+    if(statChanged){statChanged=false;if(afterStat()){S.updatedAt=Date.now();writeLocal();await pushGist(id)}}
     const mark=pushedAt||(remote?ru:0)||lu;lsSet(GB,mark);lsSet(GL,mark);setSync((+S.updatedAt||0)>mark?"saving":"ok");if((+S.updatedAt||0)>mark)syncAgain=true;if(m)m.textContent="✓ 동기화됐어요 ("+new Date().toTimeString().slice(0,5)+")";
   }catch(e){setSync("err");if(m)m.textContent="✗ "+(e&&e.message&&/[가-힣]/.test(e.message)?e.message:"GitHub에 연결하지 못했어요. 인터넷을 확인해 주세요 ("+(e&&e.message||"")+")")}
   syncing=false;if(syncAgain){syncAgain=false;syncNow()}
 }
-let ghTimer=null;
+// Plugin mode: sends go into S.outbox (synced); the Obsidian plugin "English100 Inbox" creates the notes
+// and writes receipts to english100-obsidian.json in the same Gist. No app switch per sentence.
+const STATF="english100-obsidian.json";let statChanged=false;
+let obsStat=(()=>{try{return JSON.parse(lsGet("obs_stat_v1"))||null}catch(e){return null}})();
+function pluginOn(){return !!(ghTok()&&obsStat&&obsStat.seen)}
+function qAdd(item){const id=(item.k||"j")+"@"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);S.outbox[id]=Object.assign({at:Date.now()},item);return id}
+function qState(id){if(!id)return "";if(obsStat&&obsStat.done&&obsStat.done[id])return "done";if(obsStat&&obsStat.err&&obsStat.err[id])return "err";return "wait"}
+function qErr(id){return (obsStat&&obsStat.err&&obsStat.err[id]&&obsStat.err[id].msg)||""}
+function sentPath(en){return (S.obs.folder||DEF_FOLDER).replace(/^\/+|\/+$/g,"")+"/"+noteFile(en)+".md"}
+// receipts arrived: drop finished items from the outbox and redraw the sentence rows
+function afterStat(){let pr=false;if(obsStat&&obsStat.done)Object.keys(S.outbox||{}).forEach(id=>{if(obsStat.done[id]){delete S.outbox[id];pr=true}});
+  document.querySelectorAll('[id^="chk-"]').forEach(el=>{const g=el.id.slice(4);el.innerHTML=chkHtml(g==="spot"?"spot":+g)});renderPlug();return pr}
+function renderPlug(){const el=document.getElementById("plugMsg");if(!el)return;
+  el.textContent=pluginOn()?"✓ 플러그인 연결됨 · 마지막 가져오기 "+new Date(obsStat.seen).toTimeString().slice(0,5)+" · 보내기를 눌러도 옵시디언으로 넘어가지 않아요":(ghTok()?"플러그인이 아직 연결되지 않았어요. 연결 전에는 보내기를 누르면 옵시디언이 열려요":"먼저 위에서 기기 간 동기화를 연결해 주세요")}
+function waitSync(){return new Promise(res=>{let n=0;const t=setInterval(()=>{if(!syncing&&!syncAgain&&!ghTimer||++n>60){clearInterval(t);res(syncEl()&&syncEl().className.indexOf("ok")>=0)}},200)})}
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ghTok())syncNow()});
 async function initRemote(){
   if(ghTok()){syncNow();return}
@@ -901,6 +937,17 @@ function markSent(a){const g=a.dataset.g,k=a.dataset.send,gi=g==="spot"?g:+g,r=f
 function markFill(a){const g=a.dataset.g,k=a.dataset.fill,gi=g==="spot"?g:+g,r=findEn(g,k),prevKo=S.sentKo[k];
   if(r){const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";a.href=fillUri(r.en,c,ctxOf(gi),gi);S.sentKo[k]=c.ko;save()}chkNote[gi]="";setTimeout(()=>renderChk(gi),400);
   watchObs(a.href,()=>{if(prevKo===undefined)delete S.sentKo[k];else S.sentKo[k]=prevKo;save();chkNote[gi]="옵시디언이 열리지 않아서 뜻을 넣지 못했어요. 뜻 넣기를 한 번 더 눌러 주세요";renderChk(gi)})}
+function qSend(b,fill){const g=b.dataset.g,k=fill?b.dataset.qfill:b.dataset.qsend,gi=g==="spot"?g:+g,r=findEn(g,k);if(!r)return;
+  const c=resOf(r.en);c.ko=S.ko[k]||r.ko||c.ko||"";
+  const id=qAdd({k,path:sentPath(r.en),md:sentenceMd(r.en,c,ctxOf(gi)),mode:fill?"overwrite":"create"});
+  if(!fill)S.sent[k]=Date.now();S.sentQ[k]=id;S.sentKo[k]=c.ko;save();renderChk(gi)}
+async function allSend(b){const g=b.dataset.allsend,gi=g==="spot"?g:+g;
+  cardSentences(gi).forEach(r=>{const k=skey(r.en),c=resOf(r.en);if(!c.ok||S.sent[k])return;c.ko=S.ko[k]||r.ko||c.ko||"";
+    S.sentQ[k]=qAdd({k,path:sentPath(r.en),md:sentenceMd(r.en,c,ctxOf(gi)),mode:"create"});S.sent[k]=Date.now();S.sentKo[k]=c.ko});
+  save();renderChk(gi);chkNote[gi]="기록을 올리는 중… 끝나면 옵시디언이 열려요";renderChk(gi);
+  clearTimeout(ghTimer);ghTimer=null;syncNow();const ok=await waitSync();chkNote[gi]="";
+  if(!ok){chkNote[gi]="동기화가 안 돼서 아직 못 보냈어요. 인터넷을 확인하고 잠시 뒤 다시 열어 보세요 (기록은 대기 중이에요)";renderChk(gi);return}
+  renderChk(gi);location.href="obsidian://open?vault="+encodeURIComponent((S.obs.vault||DEF_VAULT).trim())}
 function unSend(b){if(!confirmSoft(b))return;delete S.sent[b.dataset.unsend];save();renderChk(b.dataset.g==="spot"?"spot":+b.dataset.g)}
 function confirmSoft(b){if(b.dataset.armed)return true;b.dataset.armed="1";b.textContent="옵시디언에서 지운 뒤 한 번 더 누르세요";setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent="✓ 보냄 · 다시 보내기"}},4000);return false}
 document.addEventListener("input",e=>{const t=e.target;if(t.dataset&&t.dataset.ko!==undefined){S.ko[t.dataset.ko]=t.value;save()}
@@ -924,6 +971,9 @@ list.addEventListener("click",e=>{
   const ol=e.target.closest(".obs-link[id^='obs-']");
   const sd=e.target.closest("[data-send]");
   if(sd){markSent(sd);return}
+  const qs=e.target.closest("[data-qsend]");if(qs){qSend(qs,false);return}
+  const qf=e.target.closest("[data-qfill]");if(qf){qSend(qf,true);return}
+  const as=e.target.closest("[data-allsend]");if(as){allSend(as);return}
   const fl=e.target.closest("[data-fill]");if(fl){markFill(fl);return}
   const us=e.target.closest("[data-unsend]");
   if(us){unSend(us);return}
@@ -933,6 +983,10 @@ list.addEventListener("click",e=>{
   if(js){const i=+js.dataset.jsend,m=document.getElementById("jmsg-"+i),key=noteFile(String(S.jkey[i]||"").trim());
     if(!key){e.preventDefault();m.textContent="핵심 단어(제목)를 먼저 적어 주세요";return}
     if(!String(S.memo[i]||"").trim()){e.preventDefault();m.textContent="세부 내용을 적어 주세요";return}
+    if(pluginOn()){e.preventDefault();const s0=slots[i];
+      const first="---\n날짜: "+ymd(new Date())+"\n분류: "+JSON.stringify(S.jtag[i]||"")+"\n출처: \"[["+BOOK+"]]\"\n위치: \"Day "+s0.day+"\"\ntags:\n  - 깨달음\n---\n"+jEntry(i);
+      qAdd({path:"04 일지/"+key+".md",mode:"append",first,md:jEntry(i)});S.jnotes[key]=S.jnotes[key]||ymd(new Date());(S.jlog[i]=S.jlog[i]||[]).push(key);S.jkey[i]="";S.jtag[i]="";S.memo[i]="";save();refreshCard(i);
+      const mm=document.getElementById("jmsg-"+i);if(mm)mm.textContent="✓ 일지 대기 중 · 옵시디언을 열면 들어가요";return}
     js.href=jUri(i);const back={jkey:S.jkey[i],jtag:S.jtag[i],memo:S.memo[i],had:Object.prototype.hasOwnProperty.call(S.jnotes,key),jn:S.jnotes[key]};
     S.jnotes[key]=ymd(new Date());(S.jlog[i]=S.jlog[i]||[]).push(key);S.jkey[i]="";S.jtag[i]="";S.memo[i]="";save();
     setTimeout(()=>refreshCard(i),400);
@@ -986,6 +1040,9 @@ spotLoc.addEventListener("input",()=>{S.spotLoc=spotLoc.value;save()});
 spotLoc.addEventListener("change",()=>renderChk("spot"));
 spotBox.addEventListener("click",e=>{const b=e.target.closest(".srcb");if(b){S.spotSrc=b.dataset.src;save();showSpot();return}
   const sd=e.target.closest("[data-send]");if(sd){markSent(sd);return}
+  const qs=e.target.closest("[data-qsend]");if(qs){qSend(qs,false);return}
+  const qf=e.target.closest("[data-qfill]");if(qf){qSend(qf,true);return}
+  const as=e.target.closest("[data-allsend]");if(as){allSend(as);return}
   const fl=e.target.closest("[data-fill]");if(fl){markFill(fl);return}
   const us=e.target.closest("[data-unsend]");if(us){unSend(us);return}
   const rc=e.target.closest("[data-recheck]");if(rc){checkCard("spot");return}});
@@ -1059,7 +1116,7 @@ startInput.addEventListener("change",renderAlarms);
 render();
 renderAlarms();
 initRemote();
-const ghIn=document.getElementById("ghTok");ghIn.value=ghTok();
+const ghIn=document.getElementById("ghTok");ghIn.value=ghTok();renderPlug();
 ghIn.addEventListener("change",()=>{const v=cleanTok(ghIn.value);ghIn.value=v;const old=ghTok();lsSet(GT,v||null);if(v!==old){lsSet(GI,null);lsSet(GB,null);lsSet(GL,null)}if(v)syncNow(true);else{setSync("local");document.getElementById("ghMsg").textContent=""}});
 document.getElementById("ghSync").addEventListener("click",()=>{const v=cleanTok(ghIn.value);ghIn.value=v;if(!v){document.getElementById("ghMsg").textContent="먼저 토큰을 붙여넣어 주세요";return}if(v!==ghTok()){lsSet(GT,v);lsSet(GI,null);lsSet(GB,null);lsSet(GL,null)}syncNow(true)});
 const retBox=document.getElementById("obsReturn");retBox.checked=retOn();
