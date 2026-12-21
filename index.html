@@ -33,7 +33,7 @@ body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset
 .wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:0 48px}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--paper);border-bottom:1px solid var(--line);margin:0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:12px max(16px,env(safe-area-inset-left,0px)) 12px}
 h1{font-family:var(--f-display);font-size:clamp(.95rem,4.6vw,1.35rem);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
-.ttl{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ttl .sync{flex:none;font-size:.68rem;padding:2px 7px;border:1px solid var(--line);border-radius:10px;white-space:nowrap}
+.ttl{display:flex;align-items:center;gap:8px;margin-bottom:8px}.ttl .sync{flex:none;background:none;color:inherit;font-family:inherit;cursor:pointer;font-size:.68rem;padding:2px 7px;border:1px solid var(--line);border-radius:10px;white-space:nowrap}
 .dates{display:flex;align-items:center;gap:6px;flex:1 1 100%}.dates label{white-space:nowrap}.dates #goToday{margin-left:auto;padding:6px 12px;white-space:nowrap}.endd{font-size:.8rem;color:var(--muted);white-space:nowrap}.endd b{color:var(--ink)}
 .sub{color:var(--muted);font-size:.82rem;margin:2px 0 10px}
 .bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
@@ -128,7 +128,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
 
 <div class="wrap">
   <header class="top">
-    <div class="ttl"><h1>가브리엘 왕초보 영어회화 · 100일</h1><span class="sync" id="sync" title="기록이 저장되는 곳">기기 저장</span></div>
+    <div class="ttl"><h1>가브리엘 왕초보 영어회화 · 100일</h1><button type="button" class="sync" id="sync" title="기록이 저장되는 곳">기기 저장</button></div>
     <div class="bar" aria-hidden="true"><i id="barFill"></i></div>
     <div class="stats" id="stats"></div>
     <div class="controls">
@@ -178,7 +178,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <p class="note">설치: 옵시디언 → 설정 → 커뮤니티 플러그인 → 찾아보기 → <b>BRAT</b> 설치·사용 → BRAT 설정 → <b>Add beta plugin</b> → <b>gumbbangg-coder/english100</b> → 설정에 생긴 <b>English100 Inbox</b>에 위 GitHub 토큰을 넣고 <b>가져오기</b>.</p>
       </div>
       <label class="chkrow"><input type="checkbox" id="obsReturn"> 보낸 뒤 학습장으로 자동으로 돌아오기 (노트는 열지 않고 저장만)</label>
-      <p class="note">페이지 버전: 12-20 c (플러그인) (이 글자가 보이면 최신이에요)</p>
+      <p class="note">페이지 버전: 12-21 a (이 글자가 보이면 최신이에요)</p>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
       <div class="row"><button type="button" id="gemTest">Gemini 연결 확인</button><span class="msg" id="gemMsg" aria-live="polite"></span></div>
       <label class="fld" for="groqKey">Groq API 키 (무료 예비, Gemini가 안 될 때) <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
@@ -264,7 +264,7 @@ const syncEl=()=>document.getElementById("sync");
 function setSync(k){const el=syncEl();if(!el)return;
   el.className="sync"+(k==="ok"?" ok":"");
   el.textContent=k==="ok"?"✓ 동기화":k==="saving"?"저장 중…":k==="err"?"동기화 실패":"기기 저장";el.title=k==="ok"?"폰·PC에 자동으로 맞춰져요":k==="err"?"동기화 실패, 이 기기에는 저장됨. 키 설정에서 확인하세요":"이 휴대폰(브라우저)에만 저장돼요. 백업은 아래 기록 백업에서";}
-function queueRemote(){if(ghTok()){setSync("saving");clearTimeout(ghTimer);ghTimer=setTimeout(()=>{ghTimer=null;syncNow()},2500);return}if(!remoteRef)return;setSync("saving");clearTimeout(timer);timer=setTimeout(flush,700)}
+function queueRemote(){if(ghTok()){if(!lastSyncErr)setSync("saving");clearTimeout(ghTimer);ghTimer=setTimeout(()=>{ghTimer=null;syncNow()},Math.max(6000,lastPush+20000-Date.now()));return}if(!remoteRef)return;setSync("saving");clearTimeout(timer);timer=setTimeout(flush,700)}
 async function flush(){
   if(writing){again=true;return}
   writing=true;
@@ -691,7 +691,14 @@ async function gh(path,opt){opt=opt||{};const r=await fetch("https://api.github.
   if(r.status===401){let d="";try{d=(await r.clone().json()).message||""}catch(e){}const t=ghTok();
     throw new Error(!/^(ghp_|github_pat_)/.test(t)?"토큰은 ghp_로 시작해야 해요. 지금 칸에는 '"+t.slice(0,4)+"…'로 시작하는 글자가 들어 있어요. 토큰만 다시 복사해 붙여넣어 주세요":
       "GitHub가 이 토큰을 거절했어요 (401 "+d+", 글자 수 "+t.length+"/40). 토큰을 끝까지 복사했는지 확인하거나 새로 만들어 주세요")}
-  if(r.status===403||r.status===404&&!opt.ok404)throw new Error(r.status===403?"토큰에 gist 권한이 없어요. 링크로 다시 만들어 주세요":"Gist를 찾지 못했어요");
+  if(r.status===403||r.status===429){let d="";try{d=(await r.clone().json()).message||""}catch(e){}
+    const rem=r.headers.get("x-ratelimit-remaining"),reset=+r.headers.get("x-ratelimit-reset")||0,ra=+r.headers.get("retry-after")||0;
+    if(r.status===429||rem==="0"||/rate limit/i.test(d)){const sec=ra||(reset?Math.max(60,reset-Math.floor(Date.now()/1000)):300);const e=new Error("GitHub 사용 한도에 잠깐 걸렸어요 ("+r.status+"). "+Math.ceil(sec/60)+"분 뒤 자동으로 다시 맞춰요. 따로 할 일은 없어요");e.wait=sec;throw e}
+    throw new Error("GitHub가 거절했어요 (403 "+d+"). 토큰에 gist 권한이 있는지 확인하고, 없으면 링크로 새로 만들어 주세요")}
+  if(r.status===404&&!opt.ok404)throw new Error("Gist를 찾지 못했어요 (404)");
+  if(r.status>=500){const e=new Error("GitHub 서버가 잠깐 불안정해요 ("+r.status+"). 1분 뒤 자동으로 다시 맞춰요");e.wait=60;throw e}
+  if(!r.ok){let d="";try{d=(await r.clone().json()).message||""}catch(e){}throw new Error("GitHub 오류 "+r.status+(d?": "+d:""))}
+  lastPush=opt.method==="PATCH"||opt.method==="POST"?Date.now():lastPush;
   return r}
 async function findGist(){let id=lsGet(GI);if(id)return id;
   for(let pg=1;pg<=5;pg++){const l=await (await gh("/gists?per_page=100&page="+pg)).json();if(!Array.isArray(l)||!l.length)break;const g=l.find(x=>x.files&&x.files[GF]);if(g){lsSet(GI,g.id);return g.id}if(l.length<100)break}
@@ -712,7 +719,7 @@ function applyState(r){S=Object.assign(BLANK(),r);fixObs();writeLocal();startInp
   doRender()}
 let pendingRender=false;function doRender(){pendingRender=false;showObs();render();renderAlarms()}
 document.addEventListener("focusout",()=>{if(pendingRender)setTimeout(()=>{if(pendingRender&&!(document.activeElement&&/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)))doRender()},300)});
-let syncing=false,syncAgain=false,ghTimer=null;
+let syncing=false,syncAgain=false,ghTimer=null,lastPush=0,syncFails=0,retryTimer=null,lastSyncErr="";
 async function syncNow(manual){
   if(!ghTok()){setSync("local");return}
   if(syncing){syncAgain=true;return}syncing=true;setSync("saving");
@@ -729,7 +736,11 @@ async function syncNow(manual){
       else if(lc)await pushGist(id)}
     if(statChanged){statChanged=false;if(afterStat()){S.updatedAt=Date.now();writeLocal();await pushGist(id)}}
     const mark=pushedAt||(remote?ru:0)||lu;lsSet(GB,mark);lsSet(GL,mark);setSync((+S.updatedAt||0)>mark?"saving":"ok");if((+S.updatedAt||0)>mark)syncAgain=true;if(m)m.textContent="✓ 동기화됐어요 ("+new Date().toTimeString().slice(0,5)+")";
-  }catch(e){setSync("err");if(m)m.textContent="✗ "+(e&&e.message&&/[가-힣]/.test(e.message)?e.message:"GitHub에 연결하지 못했어요. 인터넷을 확인해 주세요 ("+(e&&e.message||"")+")")}
+    syncFails=0;lastSyncErr="";
+  }catch(e){const msg=e&&e.message&&/[가-힣]/.test(e.message)?e.message:(document.hidden||!navigator.onLine?"화면이 꺼졌거나 인터넷이 끊겨서 잠깐 못 맞췄어요. 자동으로 다시 맞춰요":"GitHub에 연결하지 못했어요 ("+(e&&e.message||"")+"). 1분 뒤 자동으로 다시 맞춰요");
+    lastSyncErr=msg+" · "+new Date().toTimeString().slice(0,5);setSync("err");if(m)m.textContent="✗ "+lastSyncErr;
+    // try again by itself: rate limit → when GitHub says; otherwise 1, 2, 4 … up to 10 minutes
+    syncFails++;clearTimeout(retryTimer);retryTimer=setTimeout(()=>syncNow(),1000*(e&&e.wait?e.wait+5:Math.min(600,60*Math.pow(2,syncFails-1))))}
   syncing=false;if(syncAgain){syncAgain=false;syncNow()}
 }
 // Plugin mode: sends go into S.outbox (synced); the Obsidian plugin "English100 Inbox" creates the notes
@@ -1117,6 +1128,8 @@ render();
 renderAlarms();
 initRemote();
 const ghIn=document.getElementById("ghTok");ghIn.value=ghTok();renderPlug();
+document.getElementById("sync").addEventListener("click",()=>{const b=document.getElementById("obsBox");b.open=true;const m=document.getElementById("ghMsg");
+  if(m&&lastSyncErr)m.textContent="✗ "+lastSyncErr;(m||b).scrollIntoView({behavior:"smooth",block:"center"});if(ghTok()&&!syncing)syncNow(true)});
 ghIn.addEventListener("change",()=>{const v=cleanTok(ghIn.value);ghIn.value=v;const old=ghTok();lsSet(GT,v||null);if(v!==old){lsSet(GI,null);lsSet(GB,null);lsSet(GL,null)}if(v)syncNow(true);else{setSync("local");document.getElementById("ghMsg").textContent=""}});
 document.getElementById("ghSync").addEventListener("click",()=>{const v=cleanTok(ghIn.value);ghIn.value=v;if(!v){document.getElementById("ghMsg").textContent="먼저 토큰을 붙여넣어 주세요";return}if(v!==ghTok()){lsSet(GT,v);lsSet(GI,null);lsSet(GB,null);lsSet(GL,null)}syncNow(true)});
 const retBox=document.getElementById("obsReturn");retBox.checked=retOn();
