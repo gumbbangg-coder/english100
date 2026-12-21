@@ -1,7 +1,7 @@
 {
   "id": "english100-inbox",
   "name": "English100 Inbox",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "minAppVersion": "1.4.0",
   "description": "Brings sentences sent from the English100 study page into the vault without switching apps. Never overwrites a note unless the page asks for it.",
   "author": "khkim",
