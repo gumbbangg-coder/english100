@@ -2,7 +2,16 @@
 // Rules: "create" never touches an existing note; "overwrite" only when the page asked (뜻 넣기);
 // "append" adds a journal entry once (skips if that exact text is already there).
 const { Plugin, PluginSettingTab, Setting, Notice, requestUrl, normalizePath, TFile } = require("obsidian");
-const REC = "english100-record.json", STAT = "english100-obsidian.json", VER = "1.0.0";
+const REC = "english100-record.json", STAT = "english100-obsidian.json", VER = "1.1.0";
+// Graph: hide hub folders (every sentence links to its source note, which buries everything else)
+// and color chunks (03 표현) apart from sentences (02 문장).
+const SENT = "02 문장", CHUNK = "03 표현";
+const GRAPH_FILTER = '-path:"00 홈" -path:"01 출처" -path:"04 일지" -path:"99 템플릿"';
+const GRAPH_COLORS = [
+  { query: 'path:"' + CHUNK + '"', color: { a: 1, rgb: 0xF5A623 } },
+  { query: 'path:"' + SENT + '"', color: { a: 1, rgb: 0x5B8DEF } }
+];
+const CHUNK_MD = "---\ntags:\n  - 표현\n---\n\n## 내가 새로 만든 문장\n- \n";
 
 module.exports = class English100Inbox extends Plugin {
   async onload() {
@@ -10,7 +19,10 @@ module.exports = class English100Inbox extends Plugin {
     this.addSettingTab(new Tab(this.app, this));
     this.addCommand({ id: "import-now", name: "학습장 문장 지금 가져오기", callback: () => this.run(true) });
     this.addRibbonIcon("download", "학습장 문장 가져오기", () => this.run(true));
-    this.app.workspace.onLayoutReady(() => this.burst());
+    this.addCommand({ id: "local-graph", name: "표현 연결 보기 (로컬 그래프)", callback: () => this.openLocal() });
+    this.addRibbonIcon("git-fork", "표현 연결 보기", () => this.openLocal());
+    this.addCommand({ id: "tidy-graph", name: "그래프 정리 (출처 숨기기 · 색 나누기 · 표현 노트 만들기)", callback: () => this.tidyGraph(true) });
+    this.app.workspace.onLayoutReady(() => { this.burst(); if (!this.settings.graphDone) this.tidyGraph(false); });
     this.registerDomEvent(document, "visibilitychange", () => { if (!document.hidden) this.burst(); });
     this.registerInterval(window.setInterval(() => this.run(false), 120000));
   }
@@ -74,12 +86,53 @@ module.exports = class English100Inbox extends Plugin {
         stat.seen = Date.now(); stat.ver = VER;
         await this.gh("/gists/" + id, "PATCH", { files: { [STAT]: { content: JSON.stringify(stat) } } });
       }
-      if (made) new Notice("English100: 학습장 문장 " + made + "개를 넣었어요");
+      if (made) { new Notice("English100: 학습장 문장 " + made + "개를 넣었어요"); await this.makeChunkNotes(); }
       if (bad) new Notice("English100: " + bad + "개를 넣지 못했어요. 학습장에서 이유를 확인하세요");
       if (manual && !made && !bad) new Notice("English100: 새로 보낸 문장이 없어요");
     } catch (e) {
       if (manual) new Notice("English100: " + ((e && e.message) || e));
     } finally { this.busy = false; }
+  }
+  // Chunk links like [[be okay with]] become real notes in 03 표현 (never overwrites), so they can be colored and opened
+  async makeChunkNotes() {
+    const un = this.app.metadataCache.unresolvedLinks || {}; let n = 0;
+    for (const src of Object.keys(un)) {
+      if (!src.startsWith(SENT + "/")) continue;
+      for (const name of Object.keys(un[src])) {
+        const clean = name.split("#")[0].split("|")[0].replace(/[*"\\/<>:|?#^\[\]]/g, "").trim();
+        if (!clean || this.app.metadataCache.getFirstLinkpathDest(clean, src)) continue;
+        const path = normalizePath(CHUNK + "/" + clean + ".md");
+        if (this.app.vault.getAbstractFileByPath(path)) continue;
+        await this.ensureFolder(path); await this.app.vault.create(path, CHUNK_MD).catch(() => {}); n++;
+      }
+    }
+    return n;
+  }
+  graphOpts(extra) { return Object.assign({ search: GRAPH_FILTER, colorGroups: GRAPH_COLORS, showTags: false, showAttachments: false, showArrow: false }, extra || {}); }
+  async tidyGraph(manual) {
+    try {
+      const made = await this.makeChunkNotes();
+      const opts = this.graphOpts({ hideUnresolved: true });
+      const gp = this.app.internalPlugins && this.app.internalPlugins.getPluginById && this.app.internalPlugins.getPluginById("graph");
+      const inst = gp && gp.instance;
+      if (inst && inst.options) { Object.assign(inst.options, opts); if (inst.saveOptions) await inst.saveOptions(); }
+      const file = normalizePath(this.app.vault.configDir + "/graph.json"); let cur = {};
+      try { cur = JSON.parse(await this.app.vault.adapter.read(file)); } catch (e) {}
+      await this.app.vault.adapter.write(file, JSON.stringify(Object.assign(cur, opts), null, 2));
+      this.settings.graphDone = true; await this.saveData(this.settings);
+      new Notice("English100: 그래프를 정리했어요" + (made ? " (표현 노트 " + made + "개 만듦)" : "") + ". 그래프를 다시 열면 보여요");
+    } catch (e) { if (manual) new Notice("English100: 그래프 정리 실패 - " + ((e && e.message) || e)); }
+  }
+  // Local graph of the open note: from a chunk note 1 step (all sentences with it), from a sentence 2 steps
+  async openLocal() {
+    const f = this.app.workspace.getActiveFile();
+    if (!f) { new Notice("English100: 먼저 표현 노트나 문장 노트를 열어 주세요"); return; }
+    const jumps = f.path.startsWith(CHUNK + "/") ? 1 : 2;
+    const leaf = this.app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: "localgraph", active: true, state: { file: f.path, options: this.graphOpts({
+      localJumps: jumps, localBacklinks: true, localForelinks: true, localInterlinks: false, hideUnresolved: false, showOrphans: true,
+      textFadeMultiplier: -1, nodeSizeMultiplier: 1.3, lineSizeMultiplier: 1.2 }) } });
+    this.app.workspace.revealLeaf(leaf);
   }
   async ensureFolder(path) {
     const parts = path.split("/").slice(0, -1); let cur = "";
