@@ -2,7 +2,7 @@
 // Rules: "create" never touches an existing note; "overwrite" only when the page asked (뜻 넣기);
 // "append" adds a journal entry once (skips if that exact text is already there).
 const { Plugin, PluginSettingTab, Setting, Notice, requestUrl, normalizePath, TFile } = require("obsidian");
-const REC = "english100-record.json", STAT = "english100-obsidian.json", VER = "1.2.0";
+const REC = "english100-record.json", STAT = "english100-obsidian.json", VER = "1.2.1";
 // Graph: hide hub folders (every sentence links to its source note, which buries everything else)
 // and color chunks (03 표현) apart from sentences (02 문장).
 const SENT = "02 문장", CHUNK = "03 표현";
@@ -11,18 +11,21 @@ const GRAPH_COLORS = [
   { query: 'path:"' + CHUNK + '"', color: { a: 1, rgb: 0xF5A623 } },
   { query: 'path:"' + SENT + '"', color: { a: 1, rgb: 0x5B8DEF } }
 ];
+// Each Day's key pattern (Day 1 "I'm at ~" -> be at ...) in base form. Only these chunk circles get bigger.
+// A chunk note tagged 핵심 also counts.
+const KEY_CHUNKS = new Set(["be at", "be in", "be interested in", "be good at", "be into", "be afraid of", "be tired of", "be okay with", "be happy with", "be busy with", "be done with", "be worried about", "be excited to", "be here to", "be about to", "be ready to", "be free to", "be sorry to", "be looking for", "be waiting for", "be preparing for", "be working on", "be thinking about", "be dealing with", "be looking forward to", "be trying to", "be getting", "be going to", "don't think", "won't be", "will be", "be planning to", "want to", "like your", "like to", "have time to", "have trouble", "make me", "make sure to", "will get", "get to", "let's", "let me", "feel like", "don't feel like", "feel free to", "take you to", "would like", "would like to", "that would be", "mind if i", "can you", "can i get", "would you like to", "should i", "may i", "what are you going to", "what should i", "what makes you", "what about", "what kind of", "who is your", "who wants to", "when do you", "when did you", "where is", "where do you", "where should i", "why don't you", "why do you", "why should i", "how about", "how was", "how often do you", "it takes", "take time", "look for", "wait for", "prepare for", "work on", "think about", "deal with", "look forward to", "try to", "plan to", "have trouble with", "interested in", "good at", "afraid of", "tired of", "okay with", "happy with", "busy with", "done with", "worried about", "excited to", "ready to", "about to", "free to", "sorry to", "into", "looking forward to"]);
 const CHUNK_MD = "---\ntags:\n  - 표현\n---\n\n## 내가 새로 만든 문장\n- \n";
 
 module.exports = class English100Inbox extends Plugin {
   async onload() {
-    this.settings = Object.assign({ token: "", gistId: "", chunkScale: 2 }, await this.loadData());
+    this.settings = Object.assign({ token: "", gistId: "", chunkScale: 2.5 }, await this.loadData());
     this.addSettingTab(new Tab(this.app, this));
     this.addCommand({ id: "import-now", name: "학습장 문장 지금 가져오기", callback: () => this.run(true) });
     this.addRibbonIcon("download", "학습장 문장 가져오기", () => this.run(true));
     this.addCommand({ id: "local-graph", name: "표현 연결 보기 (로컬 그래프)", callback: () => this.openLocal() });
     this.addRibbonIcon("git-fork", "표현 연결 보기", () => this.openLocal());
     this.addCommand({ id: "tidy-graph", name: "그래프 정리 (출처 숨기기 · 색 나누기 · 표현 노트 만들기)", callback: () => this.tidyGraph(true) });
-    // Bigger circles for chunk notes (03 표현) in the global and local graph
+    // Bigger circles for each Day's key pattern chunk in the global and local graph
     this.registerEvent(this.app.workspace.on("layout-change", () => this.patchGraphsSoon()));
     this.registerEvent(this.app.workspace.on("active-leaf-change", () => this.patchGraphsSoon()));
     this.app.workspace.onLayoutReady(() => { this.burst(); if (!this.settings.graphDone) this.tidyGraph(false); });
@@ -107,10 +110,18 @@ module.exports = class English100Inbox extends Plugin {
       }
     } catch (e) {}
   }
+  isKey(id) {
+    const path = String(id || ""); if (!path.startsWith(CHUNK + "/")) return false;
+    const name = path.slice(CHUNK.length + 1).replace(/\.md$/i, "").toLowerCase().replace(/[’]/g, "'").replace(/[~?]/g, "").replace(/\s+/g, " ").trim();
+    if (KEY_CHUNKS.has(name) || KEY_CHUNKS.has(name.replace(/ (sth|something|someone)$/, ""))) return true;
+    const f = this.app.vault.getAbstractFileByPath(path), c = f && this.app.metadataCache.getFileCache(f);
+    const tags = [].concat((c && c.frontmatter && c.frontmatter.tags) || [], ((c && c.tags) || []).map(t => t.tag));
+    return tags.some(t => String(t).replace(/^#/, "") === "핵심");
+  }
   sizeNodes(r) {
     const plugin = this; let hit = false;
     for (const n of (r.nodes || [])) {
-      if (n.__e100 || !String(n.id || "").startsWith(CHUNK + "/") || typeof n.getSize !== "function") continue;
+      if (n.__e100 || typeof n.getSize !== "function" || !this.isKey(n.id)) continue;
       const g = n.getSize; n.__e100 = true; hit = true;
       n.getSize = function () { return g.call(this) * (Number(plugin.settings.chunkScale) || 1); };
     }
@@ -184,9 +195,9 @@ class Tab extends PluginSettingTab {
     new Setting(el).setName("GitHub 토큰").setDesc("학습장 키 설정에 넣은 것과 같은 토큰")
       .addText(t => t.setPlaceholder("ghp_...").setValue(this.plugin.settings.token).onChange(async v => {
         this.plugin.settings.token = v.replace(/[^\x21-\x7e]/g, ""); this.plugin.settings.gistId = ""; await this.plugin.saveData(this.plugin.settings); }));
-    new Setting(el).setName("표현 원 크기").setDesc("그래프에서 주황색 표현(03 표현) 원을 문장보다 몇 배 크게 보일지")
+    new Setting(el).setName("핵심 표현 원 크기").setDesc("각 Day의 핵심 패턴 표현(예: be into, be afraid of) 원만 몇 배 크게 보일지. 다른 표현 노트에 태그 핵심을 붙이면 그것도 커져요")
       .addDropdown(d => { [["1", "그대로"], ["1.5", "1.5배"], ["2", "2배"], ["2.5", "2.5배"], ["3", "3배"]].forEach(([v, t]) => d.addOption(v, t));
-        d.setValue(String(this.plugin.settings.chunkScale || 2)).onChange(async v => { this.plugin.settings.chunkScale = Number(v); await this.plugin.saveData(this.plugin.settings);
+        d.setValue(String(this.plugin.settings.chunkScale || 2.5)).onChange(async v => { this.plugin.settings.chunkScale = Number(v); await this.plugin.saveData(this.plugin.settings);
           new Notice("English100: 그래프를 닫았다가 다시 열면 바뀐 크기가 보여요"); }); });
     new Setting(el).setName("지금 가져오기").setDesc("연결을 확인하고 기다리는 문장을 바로 넣어요")
       .addButton(b => b.setButtonText("가져오기").setCta().onClick(() => this.plugin.run(true)));
