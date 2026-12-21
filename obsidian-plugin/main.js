@@ -2,7 +2,7 @@
 // Rules: "create" never touches an existing note; "overwrite" only when the page asked (뜻 넣기);
 // "append" adds a journal entry once (skips if that exact text is already there).
 const { Plugin, PluginSettingTab, Setting, Notice, requestUrl, normalizePath, TFile } = require("obsidian");
-const REC = "english100-record.json", STAT = "english100-obsidian.json", VER = "1.2.1";
+const REC = "english100-record.json", STAT = "english100-obsidian.json", VER = "1.2.2";
 // Graph: hide hub folders (every sentence links to its source note, which buries everything else)
 // and color chunks (03 표현) apart from sentences (02 문장).
 const SENT = "02 문장", CHUNK = "03 표현";
@@ -18,7 +18,9 @@ const CHUNK_MD = "---\ntags:\n  - 표현\n---\n\n## 내가 새로 만든 문장\
 
 module.exports = class English100Inbox extends Plugin {
   async onload() {
-    this.settings = Object.assign({ token: "", gistId: "", chunkScale: 2.5 }, await this.loadData());
+    this.settings = Object.assign({ token: "", gistId: "", chunkScale: 1.5 }, await this.loadData());
+    // 1.2.2: reset earlier defaults (2x / 2.5x looked too big) to 1.5x once
+    if (this.settings.scaleV !== 2) { this.settings.chunkScale = 1.5; this.settings.scaleV = 2; await this.saveData(this.settings); }
     this.addSettingTab(new Tab(this.app, this));
     this.addCommand({ id: "import-now", name: "학습장 문장 지금 가져오기", callback: () => this.run(true) });
     this.addRibbonIcon("download", "학습장 문장 가져오기", () => this.run(true));
@@ -197,7 +199,7 @@ class Tab extends PluginSettingTab {
         this.plugin.settings.token = v.replace(/[^\x21-\x7e]/g, ""); this.plugin.settings.gistId = ""; await this.plugin.saveData(this.plugin.settings); }));
     new Setting(el).setName("핵심 표현 원 크기").setDesc("각 Day의 핵심 패턴 표현(예: be into, be afraid of) 원만 몇 배 크게 보일지. 다른 표현 노트에 태그 핵심을 붙이면 그것도 커져요")
       .addDropdown(d => { [["1", "그대로"], ["1.5", "1.5배"], ["2", "2배"], ["2.5", "2.5배"], ["3", "3배"]].forEach(([v, t]) => d.addOption(v, t));
-        d.setValue(String(this.plugin.settings.chunkScale || 2.5)).onChange(async v => { this.plugin.settings.chunkScale = Number(v); await this.plugin.saveData(this.plugin.settings);
+        d.setValue(String(this.plugin.settings.chunkScale || 1.5)).onChange(async v => { this.plugin.settings.chunkScale = Number(v); await this.plugin.saveData(this.plugin.settings);
           new Notice("English100: 그래프를 닫았다가 다시 열면 바뀐 크기가 보여요"); }); });
     new Setting(el).setName("지금 가져오기").setDesc("연결을 확인하고 기다리는 문장을 바로 넣어요")
       .addButton(b => b.setButtonText("가져오기").setCta().onClick(() => this.plugin.run(true)));
