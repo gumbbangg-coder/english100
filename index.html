@@ -59,6 +59,9 @@ details.box[open]>summary::after{content:"접기"}
 
 .week{margin-top:22px}
 .week>summary{list-style:none;cursor:pointer;display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:6px 2px;border-bottom:2px solid var(--ink)}
+/* Folded week: orange when every lesson Day (review excluded) is at least 최소, green when all are 완료 */
+.week:not([open]).w-min>summary{background:var(--marker-soft);border-radius:8px 8px 0 0;padding:8px 10px}
+.week:not([open]).w-done>summary{background:var(--green-soft);border-radius:8px 8px 0 0;padding:8px 10px}
 .week>summary h2{font-family:var(--f-display);font-size:1.05rem;margin:0}
 .week>summary span{font-family:var(--f-mono);font-size:.75rem;color:var(--muted)}
 .days{display:grid;gap:10px;margin-top:10px}
@@ -178,7 +181,7 @@ footer{margin-top:28px;font-size:.75rem;color:var(--muted)}
         <p class="note">설치: 옵시디언 → 설정 → 커뮤니티 플러그인 → 찾아보기 → <b>BRAT</b> 설치·사용 → BRAT 설정 → <b>Add beta plugin</b> → <b>gumbbangg-coder/english100</b> → 설정에 생긴 <b>English100 Inbox</b>에 위 GitHub 토큰을 넣고 <b>가져오기</b>.</p>
       </div>
       <label class="chkrow"><input type="checkbox" id="obsReturn"> 보낸 뒤 학습장으로 자동으로 돌아오기 (노트는 열지 않고 저장만)</label>
-      <p class="note">페이지 버전: 12-21 a (이 글자가 보이면 최신이에요)</p>
+      <p class="note">페이지 버전: 12-23 a (이 글자가 보이면 최신이에요)</p>
       <label class="fld" for="gemKey">Gemini API 키 (뜻·문법·표현·의도 자동) <input id="gemKey" type="password" autocomplete="off" placeholder="비워 두면 시험 모드"></label>
       <div class="row"><button type="button" id="gemTest">Gemini 연결 확인</button><span class="msg" id="gemMsg" aria-live="polite"></span></div>
       <label class="fld" for="groqKey">Groq API 키 (무료 예비, Gemini가 안 될 때) <input id="groqKey" type="password" autocomplete="off" placeholder="gsk_..."></label>
@@ -892,10 +895,11 @@ function render(){
     det.innerHTML='<summary><h2>'+w+'주차 · Day '+lessons[0]+'–'+lessons[lessons.length-1]+'</h2><span>'+ymd(first).slice(5).replace("-","/")+'–'+ymd(last).slice(5).replace("-","/")+' · '+doneN+'/'+ss.length+'</span></summary>';
     const box=document.createElement("div");box.className="days";
     ss.forEach(s=>box.appendChild(card(s)));
-    det.appendChild(box);list.appendChild(det);
+    det.appendChild(box);wkTone(det,ss);list.appendChild(det);
   });
   stats();
 }
+function wkTone(det,ss){const ls=ss.filter(s=>s.type==="lesson").map(status);det.classList.toggle("w-done",ls.length>0&&ls.every(x=>x==="done"));det.classList.toggle("w-min",ls.length>0&&ls.every(Boolean)&&!ls.every(x=>x==="done"))}
 function stats(){
   const ti=todayIdx();
   const lessons=slots.filter(s=>s.type==="lesson");
@@ -917,7 +921,7 @@ function refreshCard(i){
   old.replaceWith(fresh);
   stats();
   const wkDet=fresh.closest("details.week");
-  if(wkDet){const ss=slots.filter(s=>s.week===slots[i].week);const sp=wkDet.querySelector("summary span");sp.textContent=sp.textContent.replace(/\d+\/\d+$/,ss.filter(s=>status(s)).length+"/"+ss.length)}
+  if(wkDet){const ss=slots.filter(s=>s.week===slots[i].week);const sp=wkDet.querySelector("summary span");sp.textContent=sp.textContent.replace(/\d+\/\d+$/,ss.filter(s=>status(s)).length+"/"+ss.length);wkTone(wkDet,ss)}
 }
 list.addEventListener("change",e=>{
   const t=e.target;
